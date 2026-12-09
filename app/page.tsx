@@ -76,7 +76,6 @@ export default function Home() {
 
         <section id="apply" className="sec sec-narrow">
           <h2>Подати заявку</h2>
-          <p className="prose">{c.applyIntro} Залиште дані, і ми зв'яжемося з вами.</p>
           <ApplyForm />
         </section>
 

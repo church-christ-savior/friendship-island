@@ -13,7 +13,6 @@ export type Content = {
   instagramHandle: string;
   about: string[];
   parentsInvite: string;
-  applyIntro: string;
   program: ProgramItem[];
 };
 
@@ -28,7 +27,6 @@ export const content: Content = {
   instagram: "https://www.instagram.com/ostrivdruzhby",
   instagramHandle: "@ostrivdruzhby",
   parentsInvite: "Батьків також запрошуємо на різдвяну виставу о 17:30!",
-  applyIntro: "Щоб ми могли підготувати все необхідне для зустрічі, просимо вас заповнити реєстраційну форму.",
   about: [
     "Запрошуємо дітей віком від 7 до 14 років на святкову різдвяну зустріч. На них чекають тепле спілкування, цікаві ігри та знайомство з історією Різдва і його справжнім значенням.",
   ],
