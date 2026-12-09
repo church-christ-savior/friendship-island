@@ -20,3 +20,5 @@ function doPost(e) {
 3. Deploy → New deployment → Web app → Execute as: Me, Access: Anyone. Скопіюйте URL.
 4. Створіть `.env.local` з `GOOGLE_SCRIPT_URL=<цей URL>` (на хостингу — як змінну середовища).
 # friendship-island
+# friendship-island
+# friendship-island
