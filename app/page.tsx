@@ -17,7 +17,6 @@ export default function Home() {
           <a href="#about">Про захід</a>
           <a href="#program">Програма</a>
           <a href="#apply">Заявка</a>
-          <a href="#contacts">Контакти</a>
         </nav>
         <div className="nav-right">
           <a className="nav-ig" href={c.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram">
