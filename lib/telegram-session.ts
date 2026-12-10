@@ -14,10 +14,12 @@ export interface SessionData {
   phone: string;
   email: string;
   address: string;
+  promptMessageIds: number[];
+  consentGiven: boolean;
 }
 
 export function initialSession(): SessionData {
-  return { step: "menu", requestId: "", child: "", age: "", parent: "", relationship: "", customRelationship: "", phone: "", email: "", address: "" };
+  return { step: "menu", requestId: "", child: "", age: "", parent: "", relationship: "", customRelationship: "", phone: "", email: "", address: "", promptMessageIds: [], consentGiven: false };
 }
 
 export const sessionStorage: StorageAdapter<SessionData> = {

@@ -14,6 +14,7 @@ import {
   
   import { RELATIONSHIP_OPTIONS, OTHER_RELATIONSHIP } from "./relationships";
   import { content as event } from "./content";
+import { redis } from "./redis";
   
   import { randomUUID } from "node:crypto";
   
@@ -35,6 +36,37 @@ import {
   const EDIT = "✏️ Редагувати дані";
   const CONSENT = "✅ Погоджуюся";
   const MENU = "🏠 Головне меню";
+
+  function consentKey(userId: number) {
+    return `telegram:consent:${userId}`;
+  }
+
+  async function clearPromptMessages(ctx: BotContext) {
+    const chatId = ctx.chat?.id;
+    if (chatId) {
+      for (const messageId of ctx.session.promptMessageIds ?? []) {
+        try {
+          await ctx.api.deleteMessage(chatId, messageId);
+        } catch {
+          // A prompt may already have been removed or may be too old to delete.
+        }
+      }
+    }
+    ctx.session.promptMessageIds = [];
+  }
+
+  async function replyPrompt<T extends { message_id: number }>(ctx: BotContext, send: () => Promise<T>) {
+    await clearPromptMessages(ctx);
+    const message = await send();
+    ctx.session.promptMessageIds = [message.message_id];
+    return message;
+  }
+
+  async function replyNotice<T extends { message_id: number }>(ctx: BotContext, send: () => Promise<T>) {
+    const message = await send();
+    ctx.session.promptMessageIds = [...(ctx.session.promptMessageIds ?? []), message.message_id];
+    return message;
+  }
   
   const mainKeyboard = new Keyboard()
     .text(REGISTER)
@@ -86,6 +118,7 @@ import {
   );
   
   async function showMenu(ctx: BotContext) {
+    await clearPromptMessages(ctx);
     ctx.session = initialSession();
   
     const caption =
@@ -100,51 +133,51 @@ import {
       "Для участі натисніть кнопку реєстрації.";
   
     try {
-      await ctx.replyWithPhoto(
+      await replyPrompt(ctx, () => ctx.replyWithPhoto(
         "https://friendship-island.vercel.app/logo.png",
         {
           caption,
           parse_mode: "HTML",
           reply_markup: mainKeyboard,
         }
-      );
+      ));
     } catch {
       console.error("[Telegram] Welcome photo failed");
   
-      await ctx.reply(caption, {
+      await replyPrompt(ctx, () => ctx.reply(caption, {
         parse_mode: "HTML",
         reply_markup: mainKeyboard,
-      });
+      }));
     }
   }
   
   async function askChild(ctx: BotContext) {
     ctx.session.step = "child";
   
-    await ctx.reply(
+    await replyPrompt(ctx, () => ctx.reply(
       "👤 Крок 1 із 7\n\n" +
       "Введіть ім'я та прізвище дитини.",
       { reply_markup: navigation }
-    );
+    ));
   }
   
   async function askAge(ctx: BotContext) {
     ctx.session.step = "age";
   
-    await ctx.reply(
+    await replyPrompt(ctx, () => ctx.reply(
       "🎂 Крок 2 із 7\n\nОберіть вік дитини.",
       { reply_markup: ageKeyboard }
-    );
+    ));
   }
   
   async function askParent(ctx: BotContext) {
     ctx.session.step = "parent";
   
-    await ctx.reply(
+    await replyPrompt(ctx, () => ctx.reply(
       "👨‍👩‍👧 Крок 3 із 7\n\n" +
       "Вкажіть ваше ім'я та прізвище.",
       { reply_markup: navigation }
-    );
+    ));
   }
   
   const relationshipKeyboard = new Keyboard();
@@ -156,48 +189,48 @@ import {
   
   async function askRelationship(ctx: BotContext) {
     ctx.session.step = "relationship";
-    await ctx.reply("👨‍👩‍👧 Крок 4 із 7\n\nКим ви доводитеся дитині?", {
+    await replyPrompt(ctx, () => ctx.reply("👨‍👩‍👧 Крок 4 із 7\n\nКим ви доводитеся дитині?", {
       reply_markup: relationshipKeyboard,
-    });
+    }));
   }
   
   async function askCustomRelationship(ctx: BotContext) {
     ctx.session.step = "customRelationship";
-    await ctx.reply("Вкажіть, ким ви доводитеся дитині.", {
+    await replyPrompt(ctx, () => ctx.reply("Вкажіть, ким ви доводитеся дитині.", {
       reply_markup: navigation,
-    });
+    }));
   }
   
   async function askPhone(ctx: BotContext) {
     ctx.session.step = "phone";
   
-    await ctx.reply(
+    await replyPrompt(ctx, () => ctx.reply(
       "📞 Крок 5 із 7\n\n" +
       "Введіть номер телефону або " +
       "скористайтеся кнопкою нижче.",
       { reply_markup: phoneKeyboard }
-    );
+    ));
   }
   
   async function askEmail(ctx: BotContext) {
     ctx.session.step = "email";
   
-    await ctx.reply(
+    await replyPrompt(ctx, () => ctx.reply(
       "📧 Крок 6 із 7\n\n" +
       "Введіть електронну пошту.\n" +
       "Це поле необов'язкове.",
       { reply_markup: emailKeyboard }
-    );
+    ));
   }
   
   async function askAddress(ctx: BotContext) {
     ctx.session.step = "address";
   
-    await ctx.reply(
+    await replyPrompt(ctx, () => ctx.reply(
       "📍 Крок 7 із 7\n\n" +
       "Вкажіть адресу проживання.",
       { reply_markup: navigation }
-    );
+    ));
   }
   
   async function showConfirmation(ctx: BotContext) {
@@ -205,7 +238,7 @@ import {
   
     const s = ctx.session;
   
-    await ctx.reply(
+    await replyPrompt(ctx, () => ctx.reply(
       "📋 Перевірте дані реєстрації\n\n" +
       `👤 Дитина: ${s.child}\n\n` +
       `🎂 Вік: ${s.age}\n\n` +
@@ -215,7 +248,7 @@ import {
       `📍 Адреса: ${s.address}\n\n` +
       "Усі дані правильні?",
       { reply_markup: confirmKeyboard }
-    );
+    ));
   }
   
   function normalizePhone(value: string) {
@@ -244,11 +277,19 @@ import {
   bot.hears(CANCEL, showMenu);
   
   bot.hears(REGISTER, async (ctx) => {
+    await clearPromptMessages(ctx);
+    const userId = ctx.from?.id;
+    const hasConsent = ctx.session.consentGiven || Boolean(
+      userId && await redis.get<boolean>(consentKey(userId))
+    );
     ctx.session = initialSession();
-    ctx.session.step = "consent";
+    ctx.session.consentGiven = hasConsent;
     ctx.session.requestId = randomUUID();
+    if (hasConsent) return askChild(ctx);
+
+    ctx.session.step = "consent";
   
-    await ctx.reply(
+    await replyPrompt(ctx, () => ctx.reply(
       "🔐 Обробка персональних даних\n\n" +
       "Дані дитини та її представника " +
       "використовуються для організації заходу " +
@@ -262,11 +303,16 @@ import {
           .text(CANCEL)
           .resized(),
       }
-    );
+    ));
   });
   
   bot.hears(CONSENT, async (ctx) => {
     if (ctx.session.step !== "consent") return;
+    const userId = ctx.from?.id;
+    if (userId) {
+      await redis.set(consentKey(userId), true);
+    }
+    ctx.session.consentGiven = true;
     await askChild(ctx);
   });
   
@@ -306,9 +352,9 @@ import {
     );
   
     if (!phone) {
-      await ctx.reply(
+      await replyNotice(ctx, () => ctx.reply(
         "❗ Введіть український номер телефону вручну."
-      );
+      ));
       return;
     }
   
@@ -389,13 +435,13 @@ import {
     if (ctx.session.step !== "confirm") return;
     const s = ctx.session;
     if (!s.requestId) {
-      await ctx.reply("Сесія завершилася. Почніть реєстрацію знову.", {
+      await replyNotice(ctx, () => ctx.reply("Сесія завершилася. Почніть реєстрацію знову.", {
         reply_markup: mainKeyboard,
-      });
+      }));
       return;
     }
   
-    await ctx.reply("⏳ Зберігаємо вашу реєстрацію...");
+    await replyPrompt(ctx, () => ctx.reply("⏳ Зберігаємо вашу реєстрацію..."));
     let confirmed = false;
     let rejected = false;
   
@@ -404,7 +450,7 @@ import {
       confirmed = previous.confirmed;
       if (!confirmed) {
         if (!s.relationship) {
-          await ctx.reply("Потрібно уточнити ім’я представника та спорідненість.");
+          await replyNotice(ctx, () => ctx.reply("Потрібно уточнити ім’я представника та спорідненість."));
           return askParent(ctx);
         }
         const result = await registrationRequest("apply", s);
@@ -428,19 +474,20 @@ import {
     }
   
     if (!confirmed) {
-      await ctx.reply(
+      await replyNotice(ctx, () => ctx.reply(
         rejected
           ? "⚠️ Сервер не прийняв дані заявки. Перевірте введені дані та спробуйте ще раз."
           : "⚠️ Поки що не вдалося підтвердити збереження заявки.\n\n" +
             "Натисніть «Підтвердити реєстрацію» повторно.",
         { reply_markup: confirmKeyboard }
-      );
+      ));
       return;
     }
   
+    await clearPromptMessages(ctx);
     ctx.session = initialSession();
     ctx.session.step = "done";
-    await ctx.reply(
+    await replyPrompt(ctx, () => ctx.reply(
       "🎉 Ви успішно зареєстровані!\n\n" +
       "Дякуємо за реєстрацію на різдвяну зустріч " +
       "«Острів Дружби»!\n\n" +
@@ -451,23 +498,23 @@ import {
       "🎄 Нехай це Різдво буде наповнене " +
       "радістю, любов'ю та Божим благословенням!",
       { reply_markup: new Keyboard().text(REGISTER).row().text(MENU).resized() }
-    );
+    ));
   });
   
   bot.on("message:text", async (ctx) => {
     const text = ctx.message.text.trim();
   
     if (text.length > 500) {
-      await ctx.reply("❗ Повідомлення занадто довге.");
+      await replyNotice(ctx, () => ctx.reply("❗ Повідомлення занадто довге."));
       return;
     }
   
     switch (ctx.session.step) {
       case "child": {
         if (text.split(/\s+/).length < 2) {
-          await ctx.reply(
+          await replyNotice(ctx, () => ctx.reply(
             "❗ Вкажіть ім'я та прізвище дитини."
-          );
+          ));
           return;
         }
   
@@ -477,9 +524,9 @@ import {
   
       case "age": {
         if (!/^(7|8|9|10|11|12|13|14)$/.test(text)) {
-          await ctx.reply(
+          await replyNotice(ctx, () => ctx.reply(
             "❗ Оберіть вік від 7 до 14 років."
-          );
+          ));
           return;
         }
   
@@ -489,7 +536,7 @@ import {
   
       case "parent": {
         if (text.split(/\s+/).length < 2) {
-          await ctx.reply("❗ Вкажіть ім’я та прізвище дорослого.");
+          await replyNotice(ctx, () => ctx.reply("❗ Вкажіть ім’я та прізвище дорослого."));
           return;
         }
   
@@ -501,7 +548,7 @@ import {
   
       case "relationship": {
         if (!RELATIONSHIP_OPTIONS.some(option => option === text)) {
-          await ctx.reply("❗ Оберіть варіант із кнопок.", { reply_markup: relationshipKeyboard });
+          await replyNotice(ctx, () => ctx.reply("❗ Оберіть варіант із кнопок.", { reply_markup: relationshipKeyboard }));
           return;
         }
         ctx.session.relationship = text;
@@ -511,7 +558,7 @@ import {
   
       case "customRelationship": {
         if (!text) {
-          await ctx.reply("❗ Вкажіть спорідненість.");
+          await replyNotice(ctx, () => ctx.reply("❗ Вкажіть спорідненість."));
           return;
         }
         ctx.session.customRelationship = text;
@@ -522,10 +569,10 @@ import {
         const phone = normalizePhone(text);
   
         if (!phone) {
-          await ctx.reply(
+          await replyNotice(ctx, () => ctx.reply(
             "❗ Некоректний номер телефону.\n" +
             "Приклад: +380671234567"
-          );
+          ));
           return;
         }
   
@@ -540,9 +587,9 @@ import {
         }
   
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(text)) {
-          await ctx.reply(
+          await replyNotice(ctx, () => ctx.reply(
             "❗ Некоректна електронна пошта."
-          );
+          ));
           return;
         }
   
@@ -552,9 +599,9 @@ import {
   
       case "address": {
         if (text.length < 5) {
-          await ctx.reply(
+          await replyNotice(ctx, () => ctx.reply(
             "❗ Вкажіть повну адресу проживання."
-          );
+          ));
           return;
         }
   
@@ -563,9 +610,9 @@ import {
       }
   
       default:
-        await ctx.reply(
+        await replyNotice(ctx, () => ctx.reply(
           "Скористайтеся кнопками меню.",
           { reply_markup: mainKeyboard }
-        );
+        ));
     }
   });
