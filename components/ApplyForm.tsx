@@ -107,7 +107,6 @@ export default function ApplyForm({ id }: { id?: string }) {
     return (
       <div className="done" role="status">
         <p className="done-title">Заявку надіслано!</p>
-        <p>Дякуємо, ми зв'яжемося з вами найближчим часом.</p>
         <p>Будемо раді провести цей різдвяний час разом! До зустрічі! 🎄</p>
       </div>
     );
