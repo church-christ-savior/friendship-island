@@ -365,30 +365,50 @@ import { redis } from "./redis";
       ? await getSavedRegistrations(ctx.from.id)
       : [];
     if (!registrations.length) {
-      await ctx.reply("Поки що у вас немає успішних реєстрацій через цього бота.");
+      await replyPrompt(ctx, () => ctx.reply("Поки що у вас немає успішних реєстрацій через цього бота.", {
+        reply_markup: new InlineKeyboard().text("🏠 Головне меню", "registrations:menu"),
+      }));
       return;
     }
-    await ctx.reply("Оберіть дитину, щоб переглянути дані її реєстрації:", {
+    await replyPrompt(ctx, () => ctx.reply("Оберіть дитину, щоб переглянути дані її реєстрації:", {
       reply_markup: registrationsKeyboard(registrations),
-    });
+    }));
   });
 
   bot.callbackQuery("registrations:list", async (ctx) => {
     const registrations = await getSavedRegistrations(ctx.from.id);
     if (!registrations.length) {
       await ctx.answerCallbackQuery({ text: "Реєстрацій поки немає." });
-      await ctx.editMessageText("Поки що у вас немає успішних реєстрацій через цього бота.");
+      await ctx.editMessageText("Поки що у вас немає успішних реєстрацій через цього бота.", {
+        reply_markup: new InlineKeyboard().text("🏠 Головне меню", "registrations:menu"),
+      });
       return;
     }
     await ctx.answerCallbackQuery();
-    await ctx.editMessageText("Оберіть дитину, щоб переглянути дані її реєстрації:", {
-      reply_markup: registrationsKeyboard(registrations),
-    });
+    try {
+      await ctx.editMessageText("Оберіть дитину, щоб переглянути дані її реєстрації:", {
+        reply_markup: registrationsKeyboard(registrations),
+      });
+    } catch {
+      try {
+        await ctx.deleteMessage();
+      } catch {
+        // The old inline message can be unavailable or no longer deletable.
+      }
+      const message = await ctx.reply("Оберіть дитину, щоб переглянути дані її реєстрації:", {
+        reply_markup: registrationsKeyboard(registrations),
+      });
+      ctx.session.promptMessageIds = [...(ctx.session.promptMessageIds ?? []), message.message_id];
+    }
   });
 
   bot.callbackQuery("registrations:menu", async (ctx) => {
     await ctx.answerCallbackQuery();
-    await ctx.deleteMessage();
+    try {
+      await ctx.deleteMessage();
+    } catch {
+      // Continue to the menu even if Telegram cannot remove the old message.
+    }
     await showMenu(ctx);
   });
 
@@ -401,8 +421,27 @@ import { redis } from "./redis";
       return;
     }
     await ctx.answerCallbackQuery();
-    await ctx.editMessageText(registrationDetails(registration), {
-      reply_markup: new InlineKeyboard().text("⬅️ До списку", "registrations:list"),
+    const keyboard = new InlineKeyboard()
+      .text("⬅️ До списку", "registrations:list")
+      .row()
+      .text("🏠 Головне меню", "registrations:menu");
+    try {
+      await ctx.editMessageText(registrationDetails(registration), { reply_markup: keyboard });
+    } catch {
+      try {
+        await ctx.deleteMessage();
+      } catch {
+        // The old inline message can be unavailable or no longer deletable.
+      }
+      const message = await ctx.reply(registrationDetails(registration), { reply_markup: keyboard });
+      ctx.session.promptMessageIds = [...(ctx.session.promptMessageIds ?? []), message.message_id];
+    }
+  });
+
+  bot.on("callback_query:data", async (ctx) => {
+    await ctx.answerCallbackQuery({
+      text: "Не вдалося відкрити цей пункт. Поверніться до меню й спробуйте ще раз.",
+      show_alert: true,
     });
   });
   

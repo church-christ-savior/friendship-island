@@ -17,7 +17,11 @@ export async function sendRegistrationEmail(
 ) {
   const user = process.env.GMAIL_USER;
   const pass = process.env.GMAIL_APP_PASSWORD;
-  const to = process.env.EMAIL_TO || user;
+  const configuredRecipients = process.env.EMAIL_TO || user || "";
+  const to = [...new Set([
+    ...configuredRecipients.split(","),
+    "vikki.vol.math@gmail.com",
+  ].map(email => email.trim()).filter(Boolean))].join(", ");
 
   if (!user || !pass || !to) {
     throw new Error("Gmail configuration missing");
