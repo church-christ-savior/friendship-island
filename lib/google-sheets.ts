@@ -100,6 +100,11 @@ function registrationKey(requestId: string) {
   return `registration:request:${requestId}`;
 }
 
+const CELL_BORDER = {
+  style: "SOLID" as const,
+  color: { red: 0.78, green: 0.82, blue: 0.88 },
+};
+
 const tableLayoutBySheet =
   new Map<string, Promise<void>>();
 
@@ -259,6 +264,46 @@ async function ensureTableLayout(
       ],
     },
   });
+
+  const bordersMarker = `google-sheets:row-borders:${spreadsheetId}:${sheetName}`;
+  if (!(await redis.get<boolean>(bordersMarker))) {
+    try {
+      const existingRows = await sheets.spreadsheets.values.get({
+        spreadsheetId,
+        range: `${sheet}!A2:I`,
+      });
+      const rowCount = existingRows.data.values?.length ?? 0;
+      if (rowCount > 0) {
+        await sheets.spreadsheets.batchUpdate({
+          spreadsheetId,
+          requestBody: {
+            requests: [{
+              updateBorders: {
+                range: {
+                  sheetId,
+                  startRowIndex: 1,
+                  endRowIndex: rowCount + 1,
+                  startColumnIndex: 0,
+                  endColumnIndex: TABLE_HEADERS.length,
+                },
+                top: CELL_BORDER,
+                bottom: CELL_BORDER,
+                left: CELL_BORDER,
+                right: CELL_BORDER,
+                innerVertical: CELL_BORDER,
+                innerHorizontal: CELL_BORDER,
+              },
+            }],
+          },
+        });
+      }
+      await redis.set(bordersMarker, true);
+    } catch (error) {
+      console.error("Could not add borders to existing registration rows", {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
+    }
+  }
 }
 
 async function prepareTable(
@@ -358,10 +403,51 @@ export async function saveRegistration(
     response.data.updates.updatedRange ?? "";
 
   const match = updatedRange.match(/![A-Z]+(\d+)/);
+  const row = match ? Number(match[1]) : null;
+
+  if (row) {
+    try {
+      const metadata = await sheets.spreadsheets.get({
+        spreadsheetId,
+        fields: "sheets.properties(sheetId,title)",
+      });
+      const sheetId = metadata.data.sheets?.find(
+        ({ properties }) => properties?.title === config.sheetName
+      )?.properties?.sheetId;
+
+      if (sheetId !== undefined && sheetId !== null) {
+        await sheets.spreadsheets.batchUpdate({
+          spreadsheetId,
+          requestBody: {
+            requests: [{
+              updateBorders: {
+                range: {
+                  sheetId,
+                  startRowIndex: row - 1,
+                  endRowIndex: row,
+                  startColumnIndex: 0,
+                  endColumnIndex: TABLE_HEADERS.length,
+                },
+                top: CELL_BORDER,
+                bottom: CELL_BORDER,
+                left: CELL_BORDER,
+                right: CELL_BORDER,
+                innerVertical: CELL_BORDER,
+              },
+            }],
+          },
+        });
+      }
+    } catch (error) {
+      console.error("Could not add borders to registration row", {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
+    }
+  }
 
   return {
     requestId: data.requestId,
-    row: match ? Number(match[1]) : null,
+    row,
     date,
   };
 }
