@@ -2,9 +2,9 @@
 import { useRef, type ReactNode } from "react";
 import ApplyForm from "./ApplyForm";
 
-type Props = { className?: string; children?: ReactNode };
+type Props = { className?: string; children?: ReactNode; date: string; place: string };
 
-export default function ApplyButton({ className = "btn", children = "Записатися" }: Props) {
+export default function ApplyButton({ className = "btn", children = "Записатися", date, place }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   return (
     <>
@@ -14,7 +14,7 @@ export default function ApplyButton({ className = "btn", children = "Запис�
           <h2>Запис на зустріч</h2>
           <button className="close" aria-label="Закрити" onClick={() => ref.current?.close()}>×</button>
         </div>
-        <ApplyForm />
+        <ApplyForm date={date} place={place} />
       </dialog>
     </>
   );

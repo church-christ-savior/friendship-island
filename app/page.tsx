@@ -40,7 +40,7 @@ export default function Home() {
           <p className="lead">{c.lead}</p>
           <p className="how">Запис за формою. Натисніть «Записатися» або читайте детальніше.</p>
           <div className="cta">
-            <ApplyButton className="btn btn-big" />
+            <ApplyButton className="btn btn-big" date={c.date} place={c.place} />
             <a className="btn-ghost" href="#about">Детальніше</a>
           </div>
         </section>
