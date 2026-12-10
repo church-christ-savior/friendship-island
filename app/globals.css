@@ -59,6 +59,7 @@ h1,h2,h3{font-family:var(--f-display),sans-serif;line-height:1.15;margin:0}
 .grid p{margin:0}
 .ico{display:grid;place-items:center;width:104px;height:104px;margin-inline:auto;border-radius:50%;background:var(--yellow);font-size:30px}
 .program-art{display:block;width:88px;height:88px;background-image:url("/program-icons.png");background-size:300% 200%;background-repeat:no-repeat}
+.program-art-theater{transform:translateX(-4px)}
 .form{display:grid;gap:16px}
 .form label{display:grid;gap:6px;font-weight:700}
 .form input,.form textarea,.form select{font:inherit;padding:12px 14px;border:2px solid #c9d3cf;border-radius:12px;background:#fff}

@@ -14,5 +14,5 @@ const positions: Record<ProgramIconName, string> = {
 
 export default function ProgramIcon({ name }: Props) {
   const style = { backgroundPosition: positions[name] } as CSSProperties;
-  return <span className="program-art" style={style} aria-hidden="true" />;
+  return <span className={`program-art program-art-${name}`} style={style} aria-hidden="true" />;
 }
