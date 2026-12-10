@@ -12,6 +12,8 @@ import {
     type SessionData,
   } from "./telegram-session";
   
+  import { RELATIONSHIP_OPTIONS, OTHER_RELATIONSHIP } from "./relationships";
+  
   import { randomUUID } from "node:crypto";
   
   type BotContext = Context & SessionFlavor<SessionData>;
@@ -100,7 +102,7 @@ import {
     ctx.session.step = "child";
   
     await ctx.reply(
-      "👤 Крок 1 із 6\n\n" +
+      "👤 Крок 1 із 7\n\n" +
       "Введіть ім'я та прізвище дитини.",
       { reply_markup: navigation }
     );
@@ -110,7 +112,7 @@ import {
     ctx.session.step = "age";
   
     await ctx.reply(
-      "🎂 Крок 2 із 6\n\nОберіть вік дитини.",
+      "🎂 Крок 2 із 7\n\nОберіть вік дитини.",
       { reply_markup: ageKeyboard }
     );
   }
@@ -119,18 +121,38 @@ import {
     ctx.session.step = "parent";
   
     await ctx.reply(
-      "👨‍👩‍👧 Крок 3 із 6\n\n" +
-      "Вкажіть ваше ім'я та прізвище " +
-      "і ким ви доводитеся дитині.",
+      "👨‍👩‍👧 Крок 3 із 7\n\n" +
+      "Вкажіть ваше ім'я та прізвище.",
       { reply_markup: navigation }
     );
+  }
+  
+  const relationshipKeyboard = new Keyboard();
+  RELATIONSHIP_OPTIONS.forEach((option, index) => {
+    relationshipKeyboard.text(option);
+    if (index % 2 === 1) relationshipKeyboard.row();
+  });
+  relationshipKeyboard.row().text(BACK).text(CANCEL).resized();
+  
+  async function askRelationship(ctx: BotContext) {
+    ctx.session.step = "relationship";
+    await ctx.reply("👨‍👩‍👧 Крок 4 із 7\n\nКим ви доводитеся дитині?", {
+      reply_markup: relationshipKeyboard,
+    });
+  }
+  
+  async function askCustomRelationship(ctx: BotContext) {
+    ctx.session.step = "customRelationship";
+    await ctx.reply("Вкажіть, ким ви доводитеся дитині.", {
+      reply_markup: navigation,
+    });
   }
   
   async function askPhone(ctx: BotContext) {
     ctx.session.step = "phone";
   
     await ctx.reply(
-      "📞 Крок 4 із 6\n\n" +
+      "📞 Крок 5 із 7\n\n" +
       "Введіть номер телефону або " +
       "скористайтеся кнопкою нижче.",
       { reply_markup: phoneKeyboard }
@@ -141,7 +163,7 @@ import {
     ctx.session.step = "email";
   
     await ctx.reply(
-      "📧 Крок 5 із 6\n\n" +
+      "📧 Крок 6 із 7\n\n" +
       "Введіть електронну пошту.\n" +
       "Це поле необов'язкове.",
       { reply_markup: emailKeyboard }
@@ -152,7 +174,7 @@ import {
     ctx.session.step = "address";
   
     await ctx.reply(
-      "📍 Крок 6 із 6\n\n" +
+      "📍 Крок 7 із 7\n\n" +
       "Вкажіть адресу проживання.",
       { reply_markup: navigation }
     );
@@ -167,7 +189,7 @@ import {
       "📋 Перевірте дані реєстрації\n\n" +
       `👤 Дитина: ${s.child}\n\n` +
       `🎂 Вік: ${s.age}\n\n` +
-      `👨‍👩‍👧 Ким доводетесь: ${s.parent}\n\n` +
+      `👨‍👩‍👧 Представник: ${s.parent} — ${s.relationship === OTHER_RELATIONSHIP ? s.customRelationship : s.relationship}\n\n` +
       `📞 Телефон: ${s.phone}\n\n` +
       `📧 Пошта: ${s.email || "Не вказано"}\n\n` +
       `📍 Адреса: ${s.address}\n\n` +
@@ -241,8 +263,12 @@ import {
         return askChild(ctx);
       case "parent":
         return askAge(ctx);
-      case "phone":
+      case "relationship":
         return askParent(ctx);
+      case "customRelationship":
+        return askRelationship(ctx);
+      case "phone":
+        return ctx.session.relationship === OTHER_RELATIONSHIP ? askCustomRelationship(ctx) : askRelationship(ctx);
       case "email":
         return askPhone(ctx);
       case "address":
@@ -295,6 +321,8 @@ import {
             child: s.child,
             age: s.age,
             parent: s.parent,
+            relationship: s.relationship,
+            customRelationship: s.customRelationship,
             phone: s.phone,
             email: s.email,
             address: s.address,
@@ -353,6 +381,10 @@ import {
       const previous = await registrationRequest("status", s);
       confirmed = previous.confirmed;
       if (!confirmed) {
+        if (!s.relationship) {
+          await ctx.reply("Потрібно уточнити ім’я представника та спорідненість.");
+          return askParent(ctx);
+        }
         const result = await registrationRequest("apply", s);
         confirmed = result.confirmed;
         rejected = result.rejected;
@@ -431,12 +463,33 @@ import {
       }
   
       case "parent": {
-        if (text.length < 5) {
-          await ctx.reply("❗ Вкажіть повні дані.");
+        if (text.split(/\s+/).length < 2) {
+          await ctx.reply("❗ Вкажіть ім’я та прізвище дорослого.");
           return;
         }
   
         ctx.session.parent = text;
+        ctx.session.relationship = "";
+        ctx.session.customRelationship = "";
+        return askRelationship(ctx);
+      }
+  
+      case "relationship": {
+        if (!RELATIONSHIP_OPTIONS.some(option => option === text)) {
+          await ctx.reply("❗ Оберіть варіант із кнопок.", { reply_markup: relationshipKeyboard });
+          return;
+        }
+        ctx.session.relationship = text;
+        ctx.session.customRelationship = "";
+        return text === OTHER_RELATIONSHIP ? askCustomRelationship(ctx) : askPhone(ctx);
+      }
+  
+      case "customRelationship": {
+        if (!text) {
+          await ctx.reply("❗ Вкажіть спорідненість.");
+          return;
+        }
+        ctx.session.customRelationship = text;
         return askPhone(ctx);
       }
   
@@ -461,7 +514,7 @@ import {
           return askAddress(ctx);
         }
   
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(text)) {
           await ctx.reply(
             "❗ Некоректна електронна пошта."
           );
