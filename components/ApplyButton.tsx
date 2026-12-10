@@ -11,7 +11,7 @@ export default function ApplyButton({ className = "btn", children = "Запис�
       <button className={className} onClick={() => ref.current?.showModal()}>{children}</button>
       <dialog ref={ref} className="modal" onClick={(e) => { if (e.target === ref.current) ref.current?.close(); }}>
         <div className="modal-head">
-          <h2>Запис на зустріч</h2>
+          <h2>Реєстрація на Різдвяна зустріч</h2>
           <button className="close" aria-label="Закрити" onClick={() => ref.current?.close()}>×</button>
         </div>
         <ApplyForm date={date} place={place} />
