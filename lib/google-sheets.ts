@@ -102,7 +102,7 @@ function registrationKey(requestId: string) {
 
 const CELL_BORDER = {
   style: "SOLID" as const,
-  color: { red: 0.78, green: 0.82, blue: 0.88 },
+  color: { red: 0, green: 0, blue: 0 },
 };
 
 const tableLayoutBySheet =
@@ -265,7 +265,7 @@ async function ensureTableLayout(
     },
   });
 
-  const bordersMarker = `google-sheets:row-borders:${spreadsheetId}:${sheetName}`;
+  const bordersMarker = `google-sheets:row-borders-v2:${spreadsheetId}:${sheetName}`;
   if (!(await redis.get<boolean>(bordersMarker))) {
     try {
       const existingRows = await sheets.spreadsheets.values.get({
