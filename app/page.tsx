@@ -29,6 +29,7 @@ export default function Home() {
           <a href="#about">Про захід</a>
           <a href="#program">На дітей чекає</a>
           <a href="#apply">Реєстрація</a>
+          <a href="#contacts">Контакти</a>
         </nav>
         <div className="nav-right">
           <a className="nav-ig" href={c.telegram} target="_blank" rel="noopener noreferrer" aria-label="Telegram-бот">
@@ -49,14 +50,15 @@ export default function Home() {
       <main id="top">
         <section className="hero">
           <h1>{c.title}</h1>
+          <p className="lead">{c.lead}</p>
           <p className="meta">
             <span>{c.date}</span>
           </p>
-          <p className="lead">{c.lead}</p>
+          <p className="lead">{c.place}</p>
           <p className="how">Запрошуємо провести разом особливий різдвяний день!</p>
           <div className="cta">
-            <ApplyButton className="btn btn-big" date={c.date} place={c.place}>Реєстрація через форму</ApplyButton>
-            <a className="btn-ghost" href={c.telegram} target="_blank" rel="noopener noreferrer">Реєстрація через Telegram-бот</a>
+            <ApplyButton className="btn btn-big" date={c.date} place={c.place}>Реєстрація через форму →</ApplyButton>
+            <a className="btn-ghost" href={c.telegram} target="_blank" rel="noopener noreferrer">Реєстрація через Telegram-бот →</a>
           </div>
         </section>
 
@@ -93,9 +95,17 @@ export default function Home() {
         </section>
 
         <section id="apply" className="sec apply-section">
+          <h2>Станьте частиною нашого свята!</h2>
+          <p>Щоб зареєструватися, заповніть форму або скористайтеся Telegram-ботом.</p>
+          <div className="cta">
+            <ApplyButton className="btn btn-big" date={c.date} place={c.place}>Реєстрація через форму →</ApplyButton>
+            <a className="btn-ghost" href={c.telegram} target="_blank" rel="noopener noreferrer">Реєстрація через Telegram-бот →</a>
+          </div>
           <div className="apply-layout">
             <div className="apply-map">
-              <h2>Наше місце розташування</h2>
+              <h2>Як нас знайти?</h2>
+              <p>{c.place}</p>
+              <a className="hint" href={mapUrl} target="_blank" rel="noopener noreferrer">Подивитися на карті →</a>
               <iframe
                 src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2599.2037054850302!2d23.510884099999995!3d49.3482929!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x473a4ea4001b86c5%3A0x44f6c52610ef565d!2z0KbQtdGA0LrQstCwINGU0LLQsNC90LPQtdC70YzRgdGM0LrQuNGFINGF0YDQuNGB0YLQuNGP0L0t0LHQsNC_0YLQuNGB0YLRltCy!5e0!3m2!1suk!2sua!4v1796861944225!5m2!1suk!2sua"
                 title={`Мапа розташування: ${c.place}`}
