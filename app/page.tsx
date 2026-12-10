@@ -27,8 +27,8 @@ export default function Home() {
         </a>
         <nav aria-label="Навігація">
           <a href="#about">Про захід</a>
-          <a href="#program">Програма</a>
-          <a href="#apply">Заявка</a>
+          <a href="#program">На дітей чекає</a>
+          <a href="#apply">Реєстрація</a>
         </nav>
         <div className="nav-right">
           <a className="nav-ig" href={c.telegram} target="_blank" rel="noopener noreferrer" aria-label="Telegram-бот">
@@ -53,10 +53,10 @@ export default function Home() {
             <span>{c.date}</span>
           </p>
           <p className="lead">{c.lead}</p>
-          <p className="how">Оберіть зручний спосіб реєстрації: через форму або Telegram-бот.</p>
+          <p className="how">Запрошуємо провести разом особливий різдвяний день!</p>
           <div className="cta">
-            <ApplyButton className="btn btn-big" date={c.date} place={c.place}>Через форму</ApplyButton>
-            <a className="btn-ghost" href={c.telegram} target="_blank" rel="noopener noreferrer">Через Telegram-бот</a>
+            <ApplyButton className="btn btn-big" date={c.date} place={c.place}>Реєстрація через форму</ApplyButton>
+            <a className="btn-ghost" href={c.telegram} target="_blank" rel="noopener noreferrer">Реєстрація через Telegram-бот</a>
           </div>
         </section>
 
@@ -80,7 +80,7 @@ export default function Home() {
         </section>
 
         <section id="program" className="sec sec-green">
-          <h2>На дітей чекає</h2>
+          <h2>На дітей чекає!</h2>
           <ul className="grid">
             {c.program.map((p) => (
               <li key={p.title}>
@@ -105,7 +105,7 @@ export default function Home() {
               />
             </div>
             <div className="apply-form">
-              <h2>Подати заявку</h2>
+              <h2>Реєстрація на різдвяну зустріч</h2>
               <ApplyForm date={c.date} place={c.place} />
               <p className="apply-alternative">
                 Або <a href={c.telegram} target="_blank" rel="noopener noreferrer">зареєструйтеся через Telegram-бот</a>.
