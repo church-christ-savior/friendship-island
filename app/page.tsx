@@ -54,13 +54,13 @@ export default function Home() {
           <p className="meta">
             <span>{c.date}</span>
           </p>
-          <a className="hero-place" href={mapUrl} target="_blank" rel="noopener noreferrer">
+          <a className="hero-place" href={mapUrl} target="_blank" rel="noopener noreferrer" title="Відкрити адресу на карті">
             <span aria-hidden="true">📍</span> {c.place}
           </a>
           <p className="how">Запрошуємо провести разом особливий різдвяний день!</p>
           <div className="cta">
             <ApplyButton className="btn btn-big" date={c.date} place={c.place}>Заповнити заявку</ApplyButton>
-            <a className="btn btn-big cta-link" href={c.telegram} target="_blank" rel="noopener noreferrer">Telegram-бот</a>
+            <a className="btn-ghost" href={c.telegram} target="_blank" rel="noopener noreferrer">Telegram-бот</a>
           </div>
         </section>
 

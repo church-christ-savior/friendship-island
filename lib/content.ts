@@ -36,9 +36,9 @@ export const content: Content = {
   program: [
     { icon: "🎭", title: "Різдвяна вистава", text: "" },
     { icon: "🎁", title: "Святкові подарунки", text: "" },
-    { icon: "🧵", title: "Творчі активності", text: "" },
-    { icon: "🍪", title: "Кулінарія", text: "" },
-    { icon: "🎲", title: "Ігри та розваги", text: "" },
-    { icon: "✝️", title: "Історія Різдва", text: "" },
+    { icon: "✂️", title: "Творчі активності", text: "" },
+    { icon: "🧁", title: "Кулінарія", text: "" },
+    { icon: "🎲♟️", title: "Ігри та розваги", text: "" },
+    { icon: "📖", title: "Історія Різдва", text: "" },
   ],
 };
