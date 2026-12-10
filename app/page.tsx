@@ -33,7 +33,10 @@ export default function Home() {
       <main id="top">
         <section className="hero">
           <h1>{c.title}</h1>
-          <p className="meta">{c.date} · {c.age}</p>
+          <p className="meta">
+            <span>{c.date}</span>
+            <span>{c.age}</span>
+          </p>
           <p className="lead">{c.lead}</p>
           <p className="how">Запис за формою. Натисніть «Записатися» або читайте детальніше.</p>
           <div className="cta">
