@@ -54,17 +54,18 @@ export default function Home() {
           <p className="meta">
             <span>{c.date}</span>
           </p>
-          <p className="lead">{c.place}</p>
+          <p className="hero-place"><span aria-hidden="true">📍</span> {c.place}</p>
           <p className="how">Запрошуємо провести разом особливий різдвяний день!</p>
           <div className="cta">
-            <ApplyButton className="btn btn-big" date={c.date} place={c.place}>Реєстрація через форму →</ApplyButton>
-            <a className="btn-ghost" href={c.telegram} target="_blank" rel="noopener noreferrer">Реєстрація через Telegram-бот →</a>
+            <ApplyButton className="btn btn-big" date={c.date} place={c.place}>Форма</ApplyButton>
+            <a className="btn-ghost" href={c.telegram} target="_blank" rel="noopener noreferrer">Telegram-бот</a>
           </div>
         </section>
 
         <section id="about" className="sec">
           <h2>Про захід</h2>
           {c.about.map((t) => <p key={t} className="prose">{t}</p>)}
+          <p className="invite">{c.parentsInvite}</p>
           <dl className="facts">
             <div><dt>Коли</dt><dd>{c.date}</dd></div>
             <div className="fact-link">
@@ -78,7 +79,6 @@ export default function Home() {
             </div>
             <div><dt>Для кого</dt><dd>{c.age}</dd></div>
           </dl>
-          <p className="invite">{c.parentsInvite}</p>
         </section>
 
         <section id="program" className="sec sec-green">
@@ -96,11 +96,9 @@ export default function Home() {
 
         <section id="apply" className="sec apply-section">
           <h2>Станьте частиною нашого свята!</h2>
-          <p>Щоб зареєструватися, заповніть форму або скористайтеся Telegram-ботом.</p>
-          <div className="cta">
-            <ApplyButton className="btn btn-big" date={c.date} place={c.place}>Реєстрація через форму →</ApplyButton>
-            <a className="btn-ghost" href={c.telegram} target="_blank" rel="noopener noreferrer">Реєстрація через Telegram-бот →</a>
-          </div>
+          <p className="apply-instructions">
+            Щоб зареєструватися, заповніть форму або скористайтеся <a href={c.telegram} target="_blank" rel="noopener noreferrer">Telegram-ботом</a>.
+          </p>
           <div className="apply-layout">
             <div className="apply-map">
               <h2>Як нас знайти?</h2>
@@ -117,9 +115,6 @@ export default function Home() {
             <div className="apply-form">
               <h2>Реєстрація на різдвяну зустріч</h2>
               <ApplyForm date={c.date} place={c.place} />
-              <p className="apply-alternative">
-                Або <a href={c.telegram} target="_blank" rel="noopener noreferrer">зареєструйтеся через Telegram-бот</a>.
-              </p>
             </div>
           </div>
         </section>
