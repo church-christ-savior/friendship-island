@@ -75,18 +75,19 @@ export default function Home() {
         </section>
 
         <section id="apply" className="sec apply-section">
-          <h2>Подати заявку</h2>
           <div className="apply-layout">
             <div className="apply-map">
+              <h2>Наше місце розташування</h2>
               <iframe
-                src={`https://www.google.com/maps?q=${encodeURIComponent(c.place)}&output=embed`}
+                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2599.2037054850302!2d23.510884099999995!3d49.3482929!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x473a4ea4001b86c5%3A0x44f6c52610ef565d!2z0KbQtdGA0LrQstCwINGU0LLQsNC90LPQtdC70YzRgdGM0LrQuNGFINGF0YDQuNGB0YLQuNGP0L0t0LHQsNC_0YLQuNGB0YLRltCy!5e0!3m2!1suk!2sua!4v1796861944225!5m2!1suk!2sua"
                 title={`Мапа розташування: ${c.place}`}
                 loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
+                referrerPolicy="strict-origin-when-cross-origin"
                 allowFullScreen
               />
             </div>
             <div className="apply-form">
+              <h2>Подати заявку</h2>
               <ApplyForm />
             </div>
           </div>
