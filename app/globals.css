@@ -61,6 +61,8 @@ h1,h2,h3{font-family:var(--f-display),sans-serif;line-height:1.15;margin:0}
 .program-art{display:block;width:88px;height:88px;background-image:url("/program-icons.png");background-size:300% 200%;background-repeat:no-repeat}
 .form{display:grid;gap:16px}
 .form label{display:grid;gap:6px;font-weight:700}
+.form .consent-field{display:flex;align-items:flex-start;gap:10px;font-size:14px;font-weight:500;line-height:1.45}
+.form .consent-field input{width:18px;height:18px;flex:0 0 18px;margin:2px 0 0;padding:0;accent-color:var(--navy)}
 .form input,.form textarea,.form select{font:inherit;padding:12px 14px;border:2px solid #c9d3cf;border-radius:12px;background:#fff}
 .form input:focus,.form textarea:focus,.form select:focus{border-color:var(--navy);outline:none}
 .hp{position:absolute;left:-9999px}

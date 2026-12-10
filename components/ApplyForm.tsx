@@ -21,7 +21,8 @@ type FieldName =
   | "customRelationship"
   | "phone"
   | "email"
-  | "address";
+  | "address"
+  | "consent";
 
 type Errors = Partial<Record<FieldName, string>>;
 
@@ -45,6 +46,7 @@ type Payload = {
   phone: string;
   email: string;
   address: string;
+  consent: string;
   website: string;
 };
 
@@ -65,6 +67,7 @@ const ORDER: FieldName[] = [
   "phone",
   "email",
   "address",
+  "consent",
 ];
 
 const PREFIX = "+38 0";
@@ -180,6 +183,10 @@ function validate(
     e.address = "Вкажіть адресу проживання";
   }
 
+  if (data.consent !== "yes") {
+    e.consent = "Надайте згоду на обробку персональних даних";
+  }
+
   return e;
 }
 
@@ -213,7 +220,7 @@ async function apiRequest(
 
       cache: "no-store",
       signal: controller.signal,
-      body: JSON.stringify(data),
+      body: JSON.stringify({ ...data, source: "web" }),
     });
 
     const result =
@@ -367,6 +374,7 @@ export default function ApplyForm({
         phone,
         email: (data.email ?? "").trim(),
         address: (data.address ?? "").trim(),
+        consent: data.consent ?? "",
         website: data.website ?? "",
       };
 
@@ -640,6 +648,20 @@ export default function ApplyForm({
         className="hp"
         aria-hidden="true"
       />
+
+      <label className="consent-field">
+        <input
+          type="checkbox"
+          name="consent"
+          value="yes"
+          required
+          aria-invalid={!!errors.consent}
+        />
+        <span>
+          Я, як представник дитини, надаю згоду на обробку моїх персональних даних та персональних даних дитини для реєстрації й організації її участі в різдвяній зустрічі.
+        </span>
+      </label>
+      <Err m={errors.consent} />
 
       {state.status === "error" && (
         <p className="err" role="alert">

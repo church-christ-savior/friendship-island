@@ -66,6 +66,11 @@ export async function POST(req: Request) {
       return invalid("Не вдалося перевірити форму");
     }
 
+    const source = d.source === "telegram" ? "telegram" : "web";
+    if (d.consent !== "yes") {
+      return invalid("Потрібна згода на обробку персональних даних");
+    }
+
     const parentName = String(d.parent ?? "").trim();
     const relationshipOption = String(d.relationship ?? "").trim();
     const customRelationship = String(d.customRelationship ?? "").trim();
@@ -81,6 +86,7 @@ export async function POST(req: Request) {
       phone: String(d.phone ?? "").trim(),
       email: String(d.email ?? "").trim(),
       address: String(d.address ?? "").trim(),
+      consent: source === "telegram" ? "Надано через Telegram" : "Надано через вебформу",
     };
 
     if (

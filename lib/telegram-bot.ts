@@ -337,6 +337,8 @@ import {
         ? { action, requestId: s.requestId }
         : {
             action,
+            source: "telegram",
+            consent: "yes",
             requestId: s.requestId,
             child: s.child,
             age: s.age,
@@ -444,7 +446,7 @@ import {
       "«Острів Дружби»!\n\n" +
       `📅 Дата й час: ${event.date}\n` +
       `📍 Місце: ${event.place}\n\n` +
-      `${event.parentsInvite}\n\n` +
+      `🎭 Запрошення для батьків:\n${event.parentsInvite}\n\n` +
       "❤️ З нетерпінням чекаємо на вас!\n\n" +
       "🎄 Нехай це Різдво буде наповнене " +
       "радістю, любов'ю та Божим благословенням!",

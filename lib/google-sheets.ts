@@ -29,6 +29,7 @@ export type Registration = {
   phone: string;
   email: string;
   address: string;
+  consent: string;
 };
 
 function getConfig() {
@@ -92,6 +93,7 @@ const TABLE_HEADERS = [
   "Request ID",
   "Статус email",
   "Дата надсилання email",
+  "Згода на обробку персональних даних",
 ];
 
 const tableLayoutBySheet =
@@ -109,7 +111,7 @@ async function ensureTableLayout(
 
   const response = await sheets.spreadsheets.values.get({
     spreadsheetId,
-    range: `${sheet}!A1:J1`,
+    range: `${sheet}!A1:K1`,
   });
 
   const headers = response.data.values?.[0] ?? [];
@@ -122,7 +124,7 @@ async function ensureTableLayout(
     // Не записуємо заголовки поверх наявних заявок.
     const existing = await sheets.spreadsheets.values.get({
       spreadsheetId,
-      range: `${sheet}!A2:J`,
+      range: `${sheet}!A2:K`,
     });
 
     if (existing.data.values?.length) {
@@ -133,7 +135,7 @@ async function ensureTableLayout(
 
     await sheets.spreadsheets.values.update({
       spreadsheetId,
-      range: `${sheet}!A1:J1`,
+      range: `${sheet}!A1:K1`,
       valueInputOption: "RAW",
       requestBody: {
         values: [TABLE_HEADERS],
@@ -172,7 +174,7 @@ async function ensureTableLayout(
 
     await sheets.spreadsheets.values.update({
       spreadsheetId,
-      range: `${sheet}!H1:J1`,
+      range: `${sheet}!H1:K1`,
       valueInputOption: "RAW",
       requestBody: {
         values: [TABLE_HEADERS.slice(7)],
@@ -194,7 +196,7 @@ async function ensureTableLayout(
     throw new Error("Registration sheet not found");
   }
 
-  // Приховуємо службові колонки H–J.
+  // Приховуємо службові колонки H–K.
   await sheets.spreadsheets.batchUpdate({
     spreadsheetId,
     requestBody: {
@@ -205,7 +207,7 @@ async function ensureTableLayout(
               sheetId,
               dimension: "COLUMNS",
               startIndex: 7,
-              endIndex: 10,
+              endIndex: 11,
             },
             properties: {
               hiddenByUser: true,
@@ -283,7 +285,7 @@ export async function saveRegistration(
   const response =
     await sheets.spreadsheets.values.append({
       spreadsheetId,
-      range: `${sheet}!A:J`,
+      range: `${sheet}!A:K`,
       valueInputOption: "RAW",
       insertDataOption: "INSERT_ROWS",
 
@@ -299,6 +301,7 @@ export async function saveRegistration(
           data.requestId,
           "PENDING",
           "",
+          data.consent,
         ]],
       },
     });
