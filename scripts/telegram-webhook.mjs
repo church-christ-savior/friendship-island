@@ -51,7 +51,7 @@ async function main() {
   await telegram("setWebhook", {
     url: webhookUrl,
     secret_token: secret,
-    allowed_updates: ["message"],
+    allowed_updates: ["message", "callback_query"],
     max_connections: 1,
     drop_pending_updates: false,
   });
