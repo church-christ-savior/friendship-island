@@ -2,6 +2,7 @@ import { content as c } from "@/lib/content";
 import ApplyButton from "@/components/ApplyButton";
 import ApplyForm from "@/components/ApplyForm";
 import ScrollTop from "@/components/ScrollTop";
+import ProgramIcon from "@/components/ProgramIcon";
 import Image from "next/image";
 
 function TelegramIcon() {
@@ -78,7 +79,7 @@ export default function Home() {
           <ul className="grid">
             {c.program.map((p) => (
               <li key={p.title}>
-                <span className="ico" aria-hidden="true">{p.icon}</span>
+                <span className="ico"><ProgramIcon name={p.icon} /></span>
                 <h3>{p.title}</h3>
                 <p>{p.text}</p>
               </li>
@@ -91,18 +92,24 @@ export default function Home() {
             <div className="apply-map">
               <h2>Як нас знайти?</h2>
               <p>{c.place}</p>
-              <iframe
-                src={mapEmbedUrl}
-                title={`Мапа розташування: ${c.place}`}
-                loading="lazy"
-                referrerPolicy="strict-origin-when-cross-origin"
-                allowFullScreen
-              />
+              <div className="map-frame">
+                <iframe
+                  src={mapEmbedUrl}
+                  title={`Мапа розташування: ${c.place}`}
+                  loading="lazy"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allowFullScreen
+                />
+                <div className="map-label" aria-label="Острів Дружби">
+                  <span className="map-label-pin" aria-hidden="true">📍</span>
+                  <span>Острів Дружби</span>
+                </div>
+              </div>
             </div>
             <div className="apply-form">
               <h2>Станьте частиною нашого свята!</h2>
               <p className="apply-instructions">
-                Щоб зареєструватися, заповніть форму або скористайтеся <a href={c.telegram} target="_blank" rel="noopener noreferrer">Telegram-ботом</a>.
+                Щоб зареєструватися, заповніть форму або скористайтеся <a href={c.telegram} target="_blank" rel="noopener noreferrer">Telegram-ботом</a>
               </p>
               <ApplyForm date={c.date} place={c.place} />
             </div>
