@@ -63,7 +63,9 @@ h1,h2,h3{font-family:var(--f-display),sans-serif;line-height:1.15;margin:0}
 @media (max-width:640px){.nav-ig-text{display:none}.nav-phone{font-size:14px}.sec{padding:56px 24px}}
 .invite{margin:28px 0 0;max-width:62ch;background:#fff3d6;border:2px solid var(--yellow);border-radius:14px;padding:16px 20px;font-weight:800}
 .how{margin:0;font-weight:700}.how a{color:var(--yellow)}
-.foot{background:var(--navy);display:flex;justify-content:center;padding:14px 24px}
+.foot{background:var(--navy);display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px 24px;padding:14px 24px}
+.foot-place{display:flex;align-items:center;gap:8px;color:#fff;text-decoration:none;font-size:14px;font-weight:700}
+.foot-place:hover{text-decoration:underline}
 .foot .nav-ig{color:#fff;text-decoration:none;font-weight:700;height:36px;font-size:15px}
 .foot .nav-ig:hover{background:var(--red);border-color:var(--red)}
 .to-top{position:fixed;right:20px;bottom:20px;z-index:30;width:48px;height:48px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--red);color:#fff;cursor:pointer;box-shadow:0 4px 0 #7d1427;opacity:0;pointer-events:none;transform:translateY(8px);transition:opacity .2s,transform .2s}
@@ -79,9 +81,8 @@ h1,h2,h3{font-family:var(--f-display),sans-serif;line-height:1.15;margin:0}
 .nav nav a::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--yellow);transform:scaleX(0);transition:transform .2s}
 .nav nav a:hover,.nav nav a:focus-visible{color:var(--yellow)}
 .nav nav a:hover::after,.nav nav a:focus-visible::after{transform:scaleX(1)}
-.facts .fact-link{position:relative;transition:border-color .2s,box-shadow .2s}
-.facts .fact-link:hover{border-color:var(--navy2);box-shadow:0 4px 14px rgba(12,58,133,.15)}
+.facts .fact-link{position:relative}
 .facts .fact-link a{color:inherit;text-decoration:none;display:grid}
 .facts .fact-link a::after{content:"";position:absolute;inset:0}
-.hint{font-size:14px;color:var(--navy2);font-weight:700}
-@media (prefers-reduced-motion:reduce){.nav nav a,.nav nav a::after,.facts .fact-link{transition:none}}
+.hint{display:inline-block;width:max-content;max-width:100%;margin-top:8px;padding:4px 12px;border-radius:999px;background:var(--navy2);color:#fff;font-size:14px;font-weight:800}
+@media (prefers-reduced-motion:reduce){.nav nav a,.nav nav a::after{transition:none}}

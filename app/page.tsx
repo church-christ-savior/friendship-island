@@ -52,7 +52,7 @@ export default function Home() {
               <dd>
                 <a href={mapUrl} target="_blank" rel="noopener noreferrer">
                   <span>{c.place}</span>
-                  <span className="hint">Відкрити на карті</span>
+                  <span className="hint">📍 Відкрити на карті</span>
                 </a>
               </dd>
             </div>
@@ -82,6 +82,10 @@ export default function Home() {
       </main>
 
       <footer className="foot" id="contacts">
+        <a className="foot-place" href={mapUrl} target="_blank" rel="noopener noreferrer">
+          <span aria-hidden="true">📍</span>
+          <span>{c.place}</span>
+        </a>
         <a className="nav-ig" href={c.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <rect x="3" y="3" width="18" height="18" rx="5" />
