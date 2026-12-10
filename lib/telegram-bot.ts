@@ -55,6 +55,20 @@ import { redis } from "./redis";
     ctx.session.promptMessageIds = [];
   }
 
+  async function clearUserAnswerMessages(ctx: BotContext) {
+    const chatId = ctx.chat?.id;
+    if (chatId) {
+      for (const messageId of ctx.session.userAnswerMessageIds ?? []) {
+        try {
+          await ctx.api.deleteMessage(chatId, messageId);
+        } catch {
+          // Telegram may reject messages that are already deleted or too old.
+        }
+      }
+    }
+    ctx.session.userAnswerMessageIds = [];
+  }
+
   async function replyPrompt<T extends { message_id: number }>(ctx: BotContext, send: () => Promise<T>) {
     await clearPromptMessages(ctx);
     const message = await send();
@@ -116,6 +130,15 @@ import { redis } from "./redis";
       storage: sessionStorage,
     })
   );
+  bot.use(async (ctx, next) => {
+    if (ctx.message && ctx.session.step !== "menu" && ctx.session.step !== "done") {
+      ctx.session.userAnswerMessageIds = [
+        ...(ctx.session.userAnswerMessageIds ?? []),
+        ctx.message.message_id,
+      ];
+    }
+    await next();
+  });
   
   async function showMenu(ctx: BotContext) {
     await clearPromptMessages(ctx);
@@ -133,21 +156,21 @@ import { redis } from "./redis";
       "Для участі натисніть кнопку реєстрації.";
   
     try {
-      await replyPrompt(ctx, () => ctx.replyWithPhoto(
+      await ctx.replyWithPhoto(
         "https://friendship-island.vercel.app/logo.png",
         {
           caption,
           parse_mode: "HTML",
           reply_markup: mainKeyboard,
         }
-      ));
+      );
     } catch {
       console.error("[Telegram] Welcome photo failed");
   
-      await replyPrompt(ctx, () => ctx.reply(caption, {
+      await ctx.reply(caption, {
         parse_mode: "HTML",
         reply_markup: mainKeyboard,
-      }));
+      });
     }
   }
   
@@ -485,9 +508,10 @@ import { redis } from "./redis";
     }
   
     await clearPromptMessages(ctx);
+    await clearUserAnswerMessages(ctx);
     ctx.session = initialSession();
     ctx.session.step = "done";
-    await replyPrompt(ctx, () => ctx.reply(
+    await ctx.reply(
       "🎉 Ви успішно зареєстровані!\n\n" +
       "Дякуємо за реєстрацію на різдвяну зустріч " +
       "«Острів Дружби»!\n\n" +
@@ -498,7 +522,7 @@ import { redis } from "./redis";
       "🎄 Нехай це Різдво буде наповнене " +
       "радістю, любов'ю та Божим благословенням!",
       { reply_markup: new Keyboard().text(REGISTER).row().text(MENU).resized() }
-    ));
+    );
   });
   
   bot.on("message:text", async (ctx) => {
