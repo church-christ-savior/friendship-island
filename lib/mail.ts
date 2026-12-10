@@ -50,6 +50,7 @@ export async function sendRegistrationEmail(
     ["Контактний телефон", data.phone],
     ["Електронна пошта", data.email || "Не вказано"],
     ["Адреса проживання", data.address],
+    ["Згода на обробку персональних даних", data.consent],
   ];
 
   const rows = fields.map(([label, value]) => `

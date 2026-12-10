@@ -1,6 +1,7 @@
 
 import { google } from "googleapis";
-import { createPrivateKey } from "node:crypto";
+import { createPrivateKey, randomUUID } from "node:crypto";
+import { redis } from "./redis";
 
 function normalizePrivateKey(value: string): string {
   const key = value
@@ -91,12 +92,13 @@ const TABLE_HEADERS = [
   "Номер телефону",
   "Електронна пошта",
   "Адреса проживання",
-  "Request ID",
-  "Статус email",
-  "Дата надсилання email",
   "Згода на обробку персональних даних",
   "Джерело заявки",
 ];
+
+function registrationKey(requestId: string) {
+  return `registration:request:${requestId}`;
+}
 
 const tableLayoutBySheet =
   new Map<string, Promise<void>>();
@@ -135,15 +137,6 @@ async function ensureTableLayout(
       );
     }
 
-    await sheets.spreadsheets.values.update({
-      spreadsheetId,
-      range: `${sheet}!A1:L1`,
-      valueInputOption: "RAW",
-      requestBody: {
-        values: [TABLE_HEADERS],
-      },
-    });
-
   } else {
     const validHeaders = TABLE_HEADERS
       .slice(0, 7)
@@ -158,31 +151,77 @@ async function ensureTableLayout(
       );
     }
 
-    const validSystemHeaders = TABLE_HEADERS
-      .slice(7)
-      .every((header, index) => {
-        const current = String(
-          headers[index + 7] ?? ""
-        ).trim();
-
-        return current === "" || current === header;
+    const requestIdColumn = String(headers[7] ?? "").trim();
+    const alreadyClean = [headers[7], headers[8]]
+      .every((value, index) => {
+        const current = String(value ?? "").trim();
+        return current === "" || current === TABLE_HEADERS[index + 7];
       });
 
-    if (!validSystemHeaders) {
+    if (requestIdColumn && requestIdColumn !== "Request ID" && !alreadyClean) {
       throw new Error(
-        "Google Sheets system columns mismatch"
+        "Google Sheets column layout mismatch"
       );
     }
 
-    await sheets.spreadsheets.values.update({
-      spreadsheetId,
-      range: `${sheet}!H1:L1`,
-      valueInputOption: "RAW",
-      requestBody: {
-        values: [TABLE_HEADERS.slice(7)],
-      },
-    });
+    if (requestIdColumn === "Request ID") {
+      // Keep legacy request IDs in Redis before removing their spreadsheet column.
+      const oldIds = await sheets.spreadsheets.values.get({
+        spreadsheetId,
+        range: `${sheet}!H2:H`,
+      });
+      const requestIds = [...new Set(
+        (oldIds.data.values ?? [])
+          .map(row => String(row[0] ?? "").trim())
+          .filter(Boolean)
+      )];
+      for (let index = 0; index < requestIds.length; index += 100) {
+        await Promise.all(
+          requestIds.slice(index, index + 100).map(id =>
+            redis.set(registrationKey(id), true)
+          )
+        );
+      }
+
+      const metadata = await sheets.spreadsheets.get({
+        spreadsheetId,
+        fields: "sheets.properties(sheetId,title)",
+      });
+      const sheetId = metadata.data.sheets?.find(
+        ({ properties }) => properties?.title === sheetName
+      )?.properties?.sheetId;
+      if (sheetId === undefined || sheetId === null) {
+        throw new Error("Registration sheet not found");
+      }
+
+      // Remove legacy Request ID/email tracking columns; consent and source shift into H–I.
+      await sheets.spreadsheets.batchUpdate({
+        spreadsheetId,
+        requestBody: {
+          requests: [{
+            deleteDimension: {
+              range: {
+                sheetId,
+                dimension: "COLUMNS",
+                startIndex: 7,
+                endIndex: 10,
+              },
+            },
+          }],
+        },
+      });
+
+    }
   }
+
+  await sheets.spreadsheets.values.update({
+    spreadsheetId,
+    range: `${sheet}!A1:I1`,
+    valueInputOption: "RAW",
+    requestBody: {
+      values: [TABLE_HEADERS],
+    },
+  });
 
   const metadata = await sheets.spreadsheets.get({
     spreadsheetId,
@@ -198,7 +237,7 @@ async function ensureTableLayout(
     throw new Error("Registration sheet not found");
   }
 
-  // Приховуємо службові колонки H–K.
+  // Keep consent and source visible as ordinary registration fields.
   await sheets.spreadsheets.batchUpdate({
     spreadsheetId,
     requestBody: {
@@ -209,10 +248,10 @@ async function ensureTableLayout(
               sheetId,
               dimension: "COLUMNS",
               startIndex: 7,
-              endIndex: 11,
+              endIndex: 9,
             },
             properties: {
-              hiddenByUser: true,
+              hiddenByUser: false,
             },
             fields: "hiddenByUser",
           },
@@ -231,7 +270,29 @@ async function prepareTable(
   let pending = tableLayoutBySheet.get(key);
 
   if (!pending) {
-    pending = ensureTableLayout(config);
+    pending = (async () => {
+      const lockKey = `google-sheets:layout-lock:${key}`;
+      const deadline = Date.now() + 30_000;
+
+      while (Date.now() < deadline) {
+        const lockToken = randomUUID();
+        const acquired = await redis.set(lockKey, lockToken, { nx: true, ex: 60 });
+        if (acquired === "OK") {
+          try {
+            await ensureTableLayout(config);
+          } finally {
+            if (await redis.get<string>(lockKey) === lockToken) {
+              await redis.del(lockKey);
+            }
+          }
+          return;
+        }
+
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+
+      throw new Error("Timed out waiting for registration sheet layout lock");
+    })();
     tableLayoutBySheet.set(key, pending);
   }
 
@@ -247,30 +308,9 @@ export async function findRegistration(
   requestId: string
 ) {
   const config = getConfig();
-
   await prepareTable(config);
-
-  const { sheets, spreadsheetId, sheet } = config;
-
-  const response = await sheets.spreadsheets.values.get({
-    spreadsheetId,
-    range: `${sheet}!H2:H`,
-  });
-
-  const rows = response.data.values ?? [];
-
-  const index = rows.findIndex(
-    (row) => String(row[0]) === requestId
-  );
-
-  if (index === -1) {
-    return null;
-  }
-
-  return {
-    requestId,
-    row: index + 2,
-  };
+  const exists = await redis.get<boolean>(registrationKey(requestId));
+  return exists ? { requestId } : null;
 }
 
 export async function saveRegistration(
@@ -287,7 +327,7 @@ export async function saveRegistration(
   const response =
     await sheets.spreadsheets.values.append({
       spreadsheetId,
-      range: `${sheet}!A:L`,
+      range: `${sheet}!A:I`,
       valueInputOption: "RAW",
       insertDataOption: "INSERT_ROWS",
 
@@ -300,9 +340,6 @@ export async function saveRegistration(
           data.phone,
           data.email,
           data.address,
-          data.requestId,
-          "PENDING",
-          "",
           data.consent,
           data.source,
         ]],
@@ -315,6 +352,8 @@ export async function saveRegistration(
     );
   }
 
+  await redis.set(registrationKey(data.requestId), true);
+
   const updatedRange =
     response.data.updates.updatedRange ?? "";
 
@@ -325,36 +364,4 @@ export async function saveRegistration(
     row: match ? Number(match[1]) : null,
     date,
   };
-}
-
-export async function markEmailSent(
-  requestId: string
-) {
-  const registration =
-    await findRegistration(requestId);
-
-  if (!registration) {
-    throw new Error("Registration not found");
-  }
-
-  const {
-    sheets,
-    spreadsheetId,
-    sheet,
-  } = getConfig();
-
-  await sheets.spreadsheets.values.update({
-    spreadsheetId,
-    range:
-      `${sheet}!I${registration.row}:J${registration.row}`,
-
-    valueInputOption: "RAW",
-
-    requestBody: {
-      values: [[
-        "SENT",
-        getDateTime(),
-      ]],
-    },
-  });
 }
