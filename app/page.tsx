@@ -19,6 +19,10 @@ export default function Home() {
           <a href="#apply">Заявка</a>
         </nav>
         <div className="nav-right">
+          <a className="nav-ig" href={c.telegram} target="_blank" rel="noopener noreferrer" aria-label="Telegram-бот">
+            <span aria-hidden="true">✈️</span>
+            <span className="nav-ig-text">Telegram</span>
+          </a>
           <a className="nav-ig" href={c.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <rect x="3" y="3" width="18" height="18" rx="5" />
@@ -37,10 +41,10 @@ export default function Home() {
             <span>{c.date}</span>
           </p>
           <p className="lead">{c.lead}</p>
-          <p className="how">Запис за формою. Натисніть «Записатися» або читайте детальніше.</p>
+          <p className="how">Оберіть зручний спосіб реєстрації: через форму або Telegram-бот.</p>
           <div className="cta">
-            <ApplyButton className="btn btn-big" date={c.date} place={c.place} />
-            <a className="btn-ghost" href="#about">Детальніше</a>
+            <ApplyButton className="btn btn-big" date={c.date} place={c.place}>Через форму</ApplyButton>
+            <a className="btn-ghost" href={c.telegram} target="_blank" rel="noopener noreferrer">Через Telegram-бот</a>
           </div>
         </section>
 
@@ -91,6 +95,9 @@ export default function Home() {
             <div className="apply-form">
               <h2>Подати заявку</h2>
               <ApplyForm date={c.date} place={c.place} />
+              <p className="apply-alternative">
+                Або <a href={c.telegram} target="_blank" rel="noopener noreferrer">зареєструйтеся через Telegram-бот</a>.
+              </p>
             </div>
           </div>
         </section>
@@ -98,6 +105,10 @@ export default function Home() {
       </main>
 
       <footer className="foot" id="contacts">
+        <a className="nav-ig" href={c.telegram} target="_blank" rel="noopener noreferrer" aria-label="Telegram-бот">
+          <span aria-hidden="true">✈️</span>
+          <span>Telegram-бот</span>
+        </a>
         <a className="nav-ig" href={c.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <rect x="3" y="3" width="18" height="18" rx="5" />

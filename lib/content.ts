@@ -9,6 +9,7 @@ export type Content = {
   place: string;
   age: string;
   phone: string;
+  telegram: string;
   instagram: string;
   instagramHandle: string;
   about: string[];
@@ -24,6 +25,7 @@ export const content: Content = {
   place: "м. Дрогобич, вул. Богдана Лепкого, 29",
   age: "Від 7 до 14 років",
   phone: "", // не використовується на сторінці зараз
+  telegram: "https://t.me/friendship_island_bot",
   instagram: "https://www.instagram.com/ostrivdruzhby",
   instagramHandle: "@ostrivdruzhby",
   parentsInvite: "Батьків також запрошуємо на різдвяну виставу о 17:30!",
