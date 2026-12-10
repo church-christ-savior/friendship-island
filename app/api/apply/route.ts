@@ -10,6 +10,10 @@ import {
 import {
   sendRegistrationEmail,
 } from "../../../lib/mail";
+import {
+  OTHER_RELATIONSHIP,
+  RELATIONSHIP_OPTIONS,
+} from "../../../lib/relationships";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -62,11 +66,18 @@ export async function POST(req: Request) {
       return invalid("Не вдалося перевірити форму");
     }
 
+    const parentName = String(d.parent ?? "").trim();
+    const relationshipOption = String(d.relationship ?? "").trim();
+    const customRelationship = String(d.customRelationship ?? "").trim();
+    const relationship = relationshipOption === OTHER_RELATIONSHIP
+      ? customRelationship
+      : relationshipOption;
+
     const data: Registration = {
       requestId,
       child: String(d.child ?? "").trim(),
       age: String(d.age ?? "").trim(),
-      parent: String(d.parent ?? "").trim(),
+      parent: `${parentName} — ${relationship}`,
       phone: String(d.phone ?? "").trim(),
       email: String(d.email ?? "").trim(),
       address: String(d.address ?? "").trim(),
@@ -75,7 +86,8 @@ export async function POST(req: Request) {
     if (
       !data.child ||
       !data.age ||
-      !data.parent ||
+      !parentName ||
+      !relationship ||
       !data.phone ||
       !data.address
     ) {
@@ -88,10 +100,19 @@ export async function POST(req: Request) {
       );
     }
 
-    if (data.parent.split(/\s+/).length < 2) {
+    if (parentName.split(/\s+/).length < 2) {
       return invalid(
         "Вкажіть ім'я та прізвище дорослого"
       );
+    }
+
+    if (
+      !RELATIONSHIP_OPTIONS.includes(
+        relationshipOption as (typeof RELATIONSHIP_OPTIONS)[number]
+      ) ||
+      (relationshipOption === OTHER_RELATIONSHIP && !customRelationship)
+    ) {
+      return invalid("Оберіть, ким ви доводитеся дитині");
     }
 
     const age = Number(data.age);

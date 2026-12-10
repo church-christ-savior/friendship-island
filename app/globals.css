@@ -53,8 +53,8 @@ h1,h2,h3{font-family:var(--f-display),sans-serif;line-height:1.15;margin:0}
 .ico{display:grid;place-items:center;width:60px;height:60px;border-radius:50%;background:var(--yellow);font-size:30px}
 .form{display:grid;gap:16px}
 .form label{display:grid;gap:6px;font-weight:700}
-.form input,.form textarea{font:inherit;padding:12px 14px;border:2px solid #c9d3cf;border-radius:12px;background:#fff}
-.form input:focus,.form textarea:focus{border-color:var(--navy);outline:none}
+.form input,.form textarea,.form select{font:inherit;padding:12px 14px;border:2px solid #c9d3cf;border-radius:12px;background:#fff}
+.form input:focus,.form textarea:focus,.form select:focus{border-color:var(--navy);outline:none}
 .hp{position:absolute;left:-9999px}
 .err{color:var(--red);font-weight:700;margin:0}
 .done{background:#fff;border:2px solid var(--navy);border-radius:14px;padding:20px}
@@ -76,7 +76,7 @@ h1,h2,h3{font-family:var(--f-display),sans-serif;line-height:1.15;margin:0}
 .to-top-show{opacity:1;pointer-events:auto;transform:none}
 @media (prefers-reduced-motion:reduce){.to-top{transition:none}}
 .field-err{color:var(--red);font-weight:600;font-size:15px}
-.form input[aria-invalid="true"]{border-color:var(--red)}
+.form input[aria-invalid="true"],.form select[aria-invalid="true"]{border-color:var(--red)}
 .snow-layer{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:9999}
 .snowflake{position:fixed;top:-20px;color:#fff;text-shadow:0 0 6px rgba(143,227,255,.8);user-select:none;will-change:transform;animation:snow-fall linear infinite}
 @keyframes snow-fall{0%{transform:translate3d(0,-10vh,0) rotate(0deg)}100%{transform:translate3d(var(--drift,40px),110vh,0) rotate(360deg)}}

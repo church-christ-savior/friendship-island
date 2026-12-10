@@ -8,11 +8,17 @@ import {
   type FormEvent,
   type SyntheticEvent,
 } from "react";
+import {
+  OTHER_RELATIONSHIP,
+  RELATIONSHIP_OPTIONS,
+} from "@/lib/relationships";
 
 type FieldName =
   | "child"
   | "age"
   | "parent"
+  | "relationship"
+  | "customRelationship"
   | "phone"
   | "email"
   | "address";
@@ -34,6 +40,8 @@ type Payload = {
   child: string;
   age: string;
   parent: string;
+  relationship: string;
+  customRelationship: string;
   phone: string;
   email: string;
   address: string;
@@ -52,6 +60,8 @@ const ORDER: FieldName[] = [
   "child",
   "age",
   "parent",
+  "relationship",
+  "customRelationship",
   "phone",
   "email",
   "address",
@@ -117,6 +127,7 @@ function validate(
   const child = (data.child ?? "").trim();
   const age = Number(data.age);
   const parent = (data.parent ?? "").trim();
+  const relationship = (data.relationship ?? "").trim();
   const email = (data.email ?? "").trim();
 
   if (!child) {
@@ -142,6 +153,15 @@ function validate(
       "Вкажіть ваше ім'я та прізвище і ким ви доводитеся дитині";
   } else if (parent.split(/\s+/).length < 2) {
     e.parent = "Напишіть і ім'я, і прізвище";
+  }
+
+  if (!RELATIONSHIP_OPTIONS.includes(relationship as (typeof RELATIONSHIP_OPTIONS)[number])) {
+    e.relationship = "Оберіть, ким ви доводитеся дитині";
+  } else if (
+    relationship === OTHER_RELATIONSHIP &&
+    !(data.customRelationship ?? "").trim()
+  ) {
+    e.customRelationship = "Уточніть, ким ви доводитеся дитині";
   }
 
   if (phone === PREFIX) {
@@ -239,6 +259,7 @@ export default function ApplyForm({
 
   const [phone, setPhone] = useState(PREFIX);
   const [errors, setErrors] = useState<Errors>({});
+  const [relationship, setRelationship] = useState("");
 
   const submittingRef = useRef(false);
 
@@ -248,6 +269,15 @@ export default function ApplyForm({
 
   function onPhone(e: ChangeEvent<HTMLInputElement>) {
     setPhone(formatPhone(e.target.value));
+  }
+
+  function onRelationship(e: ChangeEvent<HTMLSelectElement>) {
+    setRelationship(e.target.value);
+    setErrors((prev) => ({
+      ...prev,
+      relationship: undefined,
+      customRelationship: undefined,
+    }));
   }
 
   function keepCaretAfterPrefix(
@@ -282,6 +312,7 @@ export default function ApplyForm({
 
     form.reset();
     setPhone(PREFIX);
+    setRelationship("");
     setErrors({});
 
     setState({
@@ -331,6 +362,8 @@ export default function ApplyForm({
         child: (data.child ?? "").trim(),
         age: (data.age ?? "").trim(),
         parent: (data.parent ?? "").trim(),
+        relationship: (data.relationship ?? "").trim(),
+        customRelationship: (data.customRelationship ?? "").trim(),
         phone,
         email: (data.email ?? "").trim(),
         address: (data.address ?? "").trim(),
@@ -509,8 +542,7 @@ export default function ApplyForm({
       </label>
 
       <label>
-        Ваше ім'я та прізвище і ким ви доводитеся
-        дитині (мама, тато, бабуся…)
+        Ваше ім'я та прізвище
 
         <input
           name="parent"
@@ -521,6 +553,39 @@ export default function ApplyForm({
 
         <Err m={errors.parent} />
       </label>
+
+      <label>
+        Ким ви доводитеся дитині
+
+        <select
+          name="relationship"
+          value={relationship}
+          onChange={onRelationship}
+          aria-invalid={!!errors.relationship}
+          disabled={lockFields}
+        >
+          <option value="" disabled>Оберіть варіант</option>
+          {RELATIONSHIP_OPTIONS.map((option) => (
+            <option key={option} value={option}>{option}</option>
+          ))}
+        </select>
+
+        <Err m={errors.relationship} />
+      </label>
+
+      {relationship === OTHER_RELATIONSHIP && (
+        <label>
+          Уточніть, ким ви доводитеся дитині
+
+          <input
+            name="customRelationship"
+            aria-invalid={!!errors.customRelationship}
+            readOnly={lockFields}
+          />
+
+          <Err m={errors.customRelationship} />
+        </label>
+      )}
 
       <label>
         Контактний номер телефону
