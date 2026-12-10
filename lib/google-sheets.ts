@@ -1,6 +1,27 @@
 
 import { google } from "googleapis";
 
+import { createPrivateKey } from "node:crypto";
+
+function normalizePrivateKey(value: string): string {
+  const key = value
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/\\n/g, "\n")
+    .replace(/\r\n/g, "\n")
+    .trim();
+
+  try {
+    createPrivateKey(key);
+  } catch {
+    throw new Error(
+      "GOOGLE_PRIVATE_KEY has an invalid format"
+    );
+  }
+
+  return key + "\n";
+}
+
 export type Registration = {
   requestId: string;
   child: string;
@@ -24,7 +45,7 @@ function getConfig() {
 
   const auth = new google.auth.JWT({
     email: clientEmail,
-    key: privateKey.replace(/\\n/g, "\n"),
+    key: normalizePrivateKey(privateKey),
     scopes: [
       "https://www.googleapis.com/auth/spreadsheets",
     ],
