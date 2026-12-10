@@ -1,4 +1,3 @@
-
 import {
     Bot,
     Context,
@@ -271,78 +270,131 @@ import {
     await askEmail(ctx);
   });
   
+  type RegistrationResponse = {
+    ok?: boolean;
+    saved?: boolean;
+    requestId?: string;
+    retryable?: boolean;
+  };
+  
+  async function registrationRequest(
+    action: "apply" | "status",
+    s: SessionData
+  ) {
+    const url = (process.env.APP_URL ||
+      "https://friendship-island.vercel.app").trim().replace(/\/+$/, "");
+  
+    const response = await fetch(`${url}/api/apply`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(action === "status"
+        ? { action, requestId: s.requestId }
+        : {
+            action,
+            requestId: s.requestId,
+            child: s.child,
+            age: s.age,
+            parent: s.parent,
+            phone: s.phone,
+            email: s.email,
+            address: s.address,
+            website: "",
+          }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(action === "status" ? 8000 : 18000),
+    });
+  
+    let result: RegistrationResponse;
+    try {
+      result = await response.json();
+      if (!result || typeof result !== "object") {
+        throw new Error("Invalid response");
+      }
+    } catch {
+      console.error("[Telegram] Invalid API response", {
+        action,
+        status: response.status,
+        contentType: response.headers.get("content-type"),
+      });
+      throw new Error("Invalid API response");
+    }
+  
+    console.info("[Telegram] Registration API response", {
+      action,
+      status: response.status,
+      ok: result.ok === true,
+      saved: result.saved === true,
+      requestIdMatches: result.requestId === s.requestId,
+      retryable: result.retryable === true,
+    });
+  
+    return {
+      confirmed: response.ok && result.ok === true &&
+        result.saved === true && result.requestId === s.requestId,
+      rejected: response.status === 400 || response.status === 422,
+    };
+  }
+  
   bot.hears(CONFIRM, async (ctx) => {
     if (ctx.session.step !== "confirm") return;
-  
     const s = ctx.session;
+    if (!s.requestId) {
+      await ctx.reply("Сесія завершилася. Почніть реєстрацію знову.", {
+        reply_markup: mainKeyboard,
+      });
+      return;
+    }
+  
+    await ctx.reply("⏳ Зберігаємо вашу реєстрацію...");
+    let confirmed = false;
+    let rejected = false;
   
     try {
-      await ctx.reply("⏳ Зберігаємо вашу реєстрацію...");
-  
-      const url =
-        process.env.APP_URL ||
-        "https://friendship-island.vercel.app";
-  
-      const response = await fetch(`${url}/api/apply`, {
-        method: "POST",
-  
-        headers: {
-          "Content-Type": "application/json",
-        },
-  
-        body: JSON.stringify({
-          action: "apply",
-          requestId: s.requestId,
-          child: s.child,
-          age: s.age,
-          parent: s.parent,
-          phone: s.phone,
-          email: s.email,
-          address: s.address,
-          website: "",
-        }),
-  
-        signal: AbortSignal.timeout(20000),
-      });
-  
-      const result = await response.json();
-  
-      if (
-        !response.ok ||
-        !result.ok ||
-        !result.saved ||
-        result.requestId !== s.requestId
-      ) {
-        throw new Error("Registration not confirmed");
+      const previous = await registrationRequest("status", s);
+      confirmed = previous.confirmed;
+      if (!confirmed) {
+        const result = await registrationRequest("apply", s);
+        confirmed = result.confirmed;
+        rejected = result.rejected;
       }
+    } catch (error) {
+      console.error("[Telegram] Registration request failed", {
+        errorName: error instanceof Error ? error.name : "UnknownError",
+      });
+    }
   
-      ctx.session = initialSession();
-      ctx.session.step = "done";
+    if (!confirmed && !rejected) {
+      try {
+        confirmed = (await registrationRequest("status", s)).confirmed;
+      } catch (error) {
+        console.error("[Telegram] Status check failed", {
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        });
+      }
+    }
   
+    if (!confirmed) {
       await ctx.reply(
-        "🎉 Ви успішно зареєстровані!\n\n" +
-        "Дякуємо за реєстрацію на різдвяну зустріч " +
-        "«Острів Дружби»!\n\n" +
-        "❤️ З нетерпінням чекаємо на вас!\n\n" +
-        "🎄 Нехай це Різдво буде наповнене " +
-        "радістю, любов'ю та Божим благословенням!",
-        {
-          reply_markup: new Keyboard()
-            .text(REGISTER)
-            .row()
-            .text(MENU)
-            .resized(),
-        }
-      );
-  
-    } catch {
-      await ctx.reply(
-        "⚠️ Поки що не вдалося підтвердити " +
-        "збереження заявки.\n\n" +
-        "Натисніть «Підтвердити реєстрацію» повторно.",
+        rejected
+          ? "⚠️ Сервер не прийняв дані заявки. Перевірте введені дані та спробуйте ще раз."
+          : "⚠️ Поки що не вдалося підтвердити збереження заявки.\n\n" +
+            "Натисніть «Підтвердити реєстрацію» повторно.",
         { reply_markup: confirmKeyboard }
       );
+      return;
     }
+  
+    ctx.session = initialSession();
+    ctx.session.step = "done";
+    await ctx.reply(
+      "🎉 Ви успішно зареєстровані!\n\n" +
+      "Дякуємо за реєстрацію на різдвяну зустріч " +
+      "«Острів Дружби»!\n\n" +
+      "❤️ З нетерпінням чекаємо на вас!\n\n" +
+      "🎄 Нехай це Різдво буде наповнене " +
+      "радістю, любов'ю та Божим благословенням!",
+      { reply_markup: new Keyboard().text(REGISTER).row().text(MENU).resized() }
+    );
   });
   
   bot.on("message:text", async (ctx) => {
