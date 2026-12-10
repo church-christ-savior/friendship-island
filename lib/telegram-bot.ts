@@ -4,6 +4,7 @@ import {
     session,
     SessionFlavor,
     Keyboard,
+    InlineKeyboard,
   } from "grammy";
   
   import {
@@ -36,9 +37,67 @@ import { redis } from "./redis";
   const EDIT = "✏️ Редагувати дані";
   const CONSENT = "✅ Погоджуюся";
   const MENU = "🏠 Головне меню";
+  const MY_REGISTRATIONS = "📋 Реєстраційні дані";
+
+  type SavedRegistration = {
+    requestId: string;
+    child: string;
+    age: string;
+    parent: string;
+    relationship: string;
+    phone: string;
+    email: string;
+    address: string;
+  };
 
   function consentKey(userId: number) {
     return `telegram:consent:${userId}`;
+  }
+
+  function registrationsKey(userId: number) {
+    return `telegram:registrations:${userId}`;
+  }
+
+  async function getSavedRegistrations(userId: number) {
+    return (await redis.get<SavedRegistration[]>(registrationsKey(userId))) ?? [];
+  }
+
+  async function saveRegistrationForUser(userId: number, session: SessionData) {
+    const registrations = await getSavedRegistrations(userId);
+    const saved: SavedRegistration = {
+      requestId: session.requestId,
+      child: session.child,
+      age: session.age,
+      parent: session.parent,
+      relationship: session.relationship === OTHER_RELATIONSHIP
+        ? session.customRelationship
+        : session.relationship,
+      phone: session.phone,
+      email: session.email,
+      address: session.address,
+    };
+    const updated = [saved, ...registrations.filter(item => item.requestId !== saved.requestId)].slice(0, 100);
+    await redis.set(registrationsKey(userId), updated);
+  }
+
+  function registrationsKeyboard(registrations: SavedRegistration[]) {
+    const keyboard = new InlineKeyboard();
+    registrations.forEach((item) => {
+      keyboard.text(`${item.child} · ${item.age} р.`, `registration:${item.requestId}`).row();
+    });
+    keyboard.text("🏠 Головне меню", "registrations:menu");
+    return keyboard;
+  }
+
+  function registrationDetails(item: SavedRegistration) {
+    return `📋 Реєстраційні дані дитини\n\n` +
+      `👤 Дитина: ${item.child}\n` +
+      `🎂 Вік: ${item.age}\n` +
+      `👨‍👩‍👧 Представник: ${item.parent}\n` +
+      `🤝 Ким доводиться: ${item.relationship}\n` +
+      `📞 Телефон: ${item.phone}\n` +
+      `📧 Електронна пошта: ${item.email || "Не вказано"}\n` +
+      `📍 Адреса: ${item.address}`;
   }
 
   async function clearPromptMessages(ctx: BotContext) {
@@ -84,6 +143,8 @@ import { redis } from "./redis";
   
   const mainKeyboard = new Keyboard()
     .text(REGISTER)
+    .row()
+    .text(MY_REGISTRATIONS)
     .resized();
   
   const navigation = new Keyboard()
@@ -298,6 +359,52 @@ import { redis } from "./redis";
   
   bot.hears(MENU, showMenu);
   bot.hears(CANCEL, showMenu);
+
+  bot.hears(MY_REGISTRATIONS, async (ctx) => {
+    const registrations = ctx.from
+      ? await getSavedRegistrations(ctx.from.id)
+      : [];
+    if (!registrations.length) {
+      await ctx.reply("Поки що у вас немає успішних реєстрацій через цього бота.");
+      return;
+    }
+    await ctx.reply("Оберіть дитину, щоб переглянути дані її реєстрації:", {
+      reply_markup: registrationsKeyboard(registrations),
+    });
+  });
+
+  bot.callbackQuery("registrations:list", async (ctx) => {
+    const registrations = await getSavedRegistrations(ctx.from.id);
+    if (!registrations.length) {
+      await ctx.answerCallbackQuery({ text: "Реєстрацій поки немає." });
+      await ctx.editMessageText("Поки що у вас немає успішних реєстрацій через цього бота.");
+      return;
+    }
+    await ctx.answerCallbackQuery();
+    await ctx.editMessageText("Оберіть дитину, щоб переглянути дані її реєстрації:", {
+      reply_markup: registrationsKeyboard(registrations),
+    });
+  });
+
+  bot.callbackQuery("registrations:menu", async (ctx) => {
+    await ctx.answerCallbackQuery();
+    await ctx.deleteMessage();
+    await showMenu(ctx);
+  });
+
+  bot.callbackQuery(/^registration:([a-zA-Z0-9-]{16,100})$/, async (ctx) => {
+    const requestId = ctx.match[1];
+    const registrations = await getSavedRegistrations(ctx.from.id);
+    const registration = registrations.find(item => item.requestId === requestId);
+    if (!registration) {
+      await ctx.answerCallbackQuery({ text: "Не вдалося знайти цю реєстрацію.", show_alert: true });
+      return;
+    }
+    await ctx.answerCallbackQuery();
+    await ctx.editMessageText(registrationDetails(registration), {
+      reply_markup: new InlineKeyboard().text("⬅️ До списку", "registrations:list"),
+    });
+  });
   
   bot.hears(REGISTER, async (ctx) => {
     await clearPromptMessages(ctx);
@@ -506,6 +613,16 @@ import { redis } from "./redis";
       ));
       return;
     }
+
+    if (ctx.from) {
+      try {
+        await saveRegistrationForUser(ctx.from.id, s);
+      } catch (error) {
+        console.error("[Telegram] Could not save registration lookup data", {
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        });
+      }
+    }
   
     await clearPromptMessages(ctx);
     await clearUserAnswerMessages(ctx);
@@ -521,7 +638,7 @@ import { redis } from "./redis";
       "❤️ З нетерпінням чекаємо на вас!\n\n" +
       "🎄 Нехай це Різдво буде наповнене " +
       "радістю, любов'ю та Божим благословенням!",
-      { reply_markup: new Keyboard().text(REGISTER).row().text(MENU).resized() }
+      { reply_markup: new Keyboard().text(REGISTER).row().text(MY_REGISTRATIONS).row().text(MENU).resized() }
     );
   });
   
