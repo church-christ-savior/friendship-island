@@ -146,9 +146,19 @@ export async function POST(req: Request) {
       requestId,
     });
 
-  } catch {
-    console.error("Registration API failed");
-
+  } catch (error) {
+    const err = error as {
+      message?: string;
+      code?: string | number;
+      response?: { status?: number };
+    };
+  
+    console.error("REGISTRATION ERROR:", {
+      message: err.message ?? "Unknown error",
+      code: err.code,
+      status: err.response?.status,
+    });
+  
     return Response.json(
       {
         ok: false,
