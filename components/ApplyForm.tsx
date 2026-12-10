@@ -140,6 +140,8 @@ function validate(
   if (!parent) {
     e.parent =
       "Вкажіть ваше ім'я та прізвище і ким ви доводитеся дитині";
+  } else if (parent.split(/\s+/).length < 2) {
+    e.parent = "Напишіть і ім'я, і прізвище";
   }
 
   if (phone === PREFIX) {

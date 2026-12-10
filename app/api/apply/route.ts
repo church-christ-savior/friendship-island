@@ -88,6 +88,12 @@ export async function POST(req: Request) {
       );
     }
 
+    if (data.parent.split(/\s+/).length < 2) {
+      return invalid(
+        "Вкажіть ім'я та прізвище дорослого"
+      );
+    }
+
     const age = Number(data.age);
 
     if (
