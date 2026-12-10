@@ -87,6 +87,7 @@ export async function POST(req: Request) {
       email: String(d.email ?? "").trim(),
       address: String(d.address ?? "").trim(),
       consent: source === "telegram" ? "Надано через Telegram" : "Надано через вебформу",
+      source: source === "telegram" ? "Telegram-бот" : "Сайт",
     };
 
     if (

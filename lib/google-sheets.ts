@@ -30,6 +30,7 @@ export type Registration = {
   email: string;
   address: string;
   consent: string;
+  source: string;
 };
 
 function getConfig() {
@@ -94,6 +95,7 @@ const TABLE_HEADERS = [
   "Статус email",
   "Дата надсилання email",
   "Згода на обробку персональних даних",
+  "Джерело заявки",
 ];
 
 const tableLayoutBySheet =
@@ -111,7 +113,7 @@ async function ensureTableLayout(
 
   const response = await sheets.spreadsheets.values.get({
     spreadsheetId,
-    range: `${sheet}!A1:K1`,
+    range: `${sheet}!A1:L1`,
   });
 
   const headers = response.data.values?.[0] ?? [];
@@ -124,7 +126,7 @@ async function ensureTableLayout(
     // Не записуємо заголовки поверх наявних заявок.
     const existing = await sheets.spreadsheets.values.get({
       spreadsheetId,
-      range: `${sheet}!A2:K`,
+      range: `${sheet}!A2:L`,
     });
 
     if (existing.data.values?.length) {
@@ -135,7 +137,7 @@ async function ensureTableLayout(
 
     await sheets.spreadsheets.values.update({
       spreadsheetId,
-      range: `${sheet}!A1:K1`,
+      range: `${sheet}!A1:L1`,
       valueInputOption: "RAW",
       requestBody: {
         values: [TABLE_HEADERS],
@@ -174,7 +176,7 @@ async function ensureTableLayout(
 
     await sheets.spreadsheets.values.update({
       spreadsheetId,
-      range: `${sheet}!H1:K1`,
+      range: `${sheet}!H1:L1`,
       valueInputOption: "RAW",
       requestBody: {
         values: [TABLE_HEADERS.slice(7)],
@@ -285,7 +287,7 @@ export async function saveRegistration(
   const response =
     await sheets.spreadsheets.values.append({
       spreadsheetId,
-      range: `${sheet}!A:K`,
+      range: `${sheet}!A:L`,
       valueInputOption: "RAW",
       insertDataOption: "INSERT_ROWS",
 
@@ -302,6 +304,7 @@ export async function saveRegistration(
           "PENDING",
           "",
           data.consent,
+          data.source,
         ]],
       },
     });
