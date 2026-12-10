@@ -238,9 +238,6 @@ export default function ApplyForm({
   const [phone, setPhone] = useState(PREFIX);
   const [errors, setErrors] = useState<Errors>({});
 
-  const [registrationNumber, setRegistrationNumber] =
-    useState<number | null>(null);
-
   const submittingRef = useRef(false);
 
   // Зберігаємо ID і дані незавершеної заявки
@@ -278,12 +275,7 @@ export default function ApplyForm({
     }
   }
 
-  function completeRegistration(
-    form: HTMLFormElement,
-    result: ApiResponse
-  ) {
-    setRegistrationNumber(result.number ?? null);
-
+  function completeRegistration(form: HTMLFormElement) {
     pendingRef.current = null;
 
     form.reset();
@@ -364,7 +356,7 @@ export default function ApplyForm({
         result?.saved === true &&
         result.requestId === payload.requestId
       ) {
-        completeRegistration(form, result);
+        completeRegistration(form);
         return;
       }
 
@@ -390,7 +382,7 @@ export default function ApplyForm({
           result?.saved === true &&
           result.requestId === payload.requestId
         ) {
-          completeRegistration(form, result);
+          completeRegistration(form);
           return;
         }
 
@@ -408,7 +400,7 @@ export default function ApplyForm({
             result?.saved === true &&
             result.requestId === payload.requestId
           ) {
-            completeRegistration(form, result);
+            completeRegistration(form);
             return;
           }
         }
@@ -455,13 +447,6 @@ export default function ApplyForm({
         <p className="done-title">
           Заявку надіслано!
         </p>
-
-        {registrationNumber !== null && (
-          <p>
-            <strong>Номер вашої заявки:</strong>{" "}
-            №{registrationNumber}
-          </p>
-        )}
 
         <p>
           <strong>Нагадуємо:</strong> {date}, {place}.
