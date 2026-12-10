@@ -16,6 +16,9 @@ export default function ProgramIcon({ name }: Props) {
   const { x, y, offsetX, offsetY } = positions[name];
   const adjust = (position: string, offset: number) =>
     offset === 0 ? position : `calc(${position} ${offset > 0 ? "+" : "-"} ${Math.abs(offset)}px)`;
-  const style = { backgroundPosition: `${adjust(x, offsetX)} ${adjust(y, offsetY)}` } as CSSProperties;
+  const style = {
+    backgroundPosition: `${adjust(x, offsetX)} ${adjust(y, offsetY)}`,
+    ...(name === "games" ? { backgroundSize: "312% 208%" } : {}),
+  } as CSSProperties;
   return <span className="program-art" style={style} aria-hidden="true" />;
 }
