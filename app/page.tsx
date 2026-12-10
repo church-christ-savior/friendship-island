@@ -80,7 +80,7 @@ export default function Home() {
         </section>
 
         <section id="program" className="sec sec-green">
-          <h2>Що на вас чекає</h2>
+          <h2>На дітей чекає</h2>
           <ul className="grid">
             {c.program.map((p) => (
               <li key={p.title}>
