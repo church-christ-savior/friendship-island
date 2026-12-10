@@ -13,6 +13,7 @@ import {
   } from "./telegram-session";
   
   import { RELATIONSHIP_OPTIONS, OTHER_RELATIONSHIP } from "./relationships";
+  import { content as event } from "./content";
   
   import { randomUUID } from "node:crypto";
   
@@ -77,7 +78,6 @@ import {
     if (ctx.chat?.type !== "private") return;
     await next();
   });
-  
   bot.use(
     session({
       initial: initialSession,
@@ -88,14 +88,34 @@ import {
   async function showMenu(ctx: BotContext) {
     ctx.session = initialSession();
   
-    await ctx.reply(
-      "🎄 Вітаємо на Острові Дружби!\n\n" +
+    const caption =
+      "🎄 <b>Вітаємо на Острові Дружби!</b>\n\n" +
       "Запрошуємо дітей віком від 7 до 14 років " +
       "на особливу різдвяну зустріч!\n\n" +
-      "🎁 Радість, нові друзі та незабутні моменти.\n\n" +
-      "Для участі натисніть кнопку реєстрації.",
-      { reply_markup: mainKeyboard }
-    );
+      "🎁 Святкова атмосфера\n" +
+      "✨ Незабутні пригоди\n" +
+      "❤️ Нові друзі, радість та любов\n\n" +
+      "🌐 <a href=\"https://friendship-island.vercel.app/\">" +
+      "Наш офіційний сайт</a>\n\n" +
+      "Для участі натисніть кнопку реєстрації.";
+  
+    try {
+      await ctx.replyWithPhoto(
+        "https://friendship-island.vercel.app/logo.png",
+        {
+          caption,
+          parse_mode: "HTML",
+          reply_markup: mainKeyboard,
+        }
+      );
+    } catch {
+      console.error("[Telegram] Welcome photo failed");
+  
+      await ctx.reply(caption, {
+        parse_mode: "HTML",
+        reply_markup: mainKeyboard,
+      });
+    }
   }
   
   async function askChild(ctx: BotContext) {
@@ -422,6 +442,9 @@ import {
       "🎉 Ви успішно зареєстровані!\n\n" +
       "Дякуємо за реєстрацію на різдвяну зустріч " +
       "«Острів Дружби»!\n\n" +
+      `📅 Дата й час: ${event.date}\n` +
+      `📍 Місце: ${event.place}\n\n` +
+      `${event.parentsInvite}\n\n` +
       "❤️ З нетерпінням чекаємо на вас!\n\n" +
       "🎄 Нехай це Різдво буде наповнене " +
       "радістю, любов'ю та Божим благословенням!",
@@ -544,4 +567,3 @@ import {
         );
     }
   });
-  
