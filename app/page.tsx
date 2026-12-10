@@ -4,6 +4,18 @@ import ApplyForm from "@/components/ApplyForm";
 import ScrollTop from "@/components/ScrollTop";
 import Image from "next/image";
 
+function TelegramIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      <circle cx="12" cy="12" r="12" fill="#229ED9" />
+      <path
+        d="m18.9 6.1-2.4 11.3c-.18.8-.66 1-1.34.58l-3.7-2.73-1.79 1.73c-.2.2-.37.37-.75.37l.27-3.4 6.54-5.91c.28-.25-.06-.39-.43-.14l-8.08 5.09-3.48-1.09c-.76-.24-.77-.76.16-1.12L17.48 5.6c.67-.25 1.58.16 1.42.5Z"
+        fill="#fff"
+      />
+    </svg>
+  );
+}
+
 export default function Home() {
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.place)}`;
   return (
@@ -20,7 +32,7 @@ export default function Home() {
         </nav>
         <div className="nav-right">
           <a className="nav-ig" href={c.telegram} target="_blank" rel="noopener noreferrer" aria-label="Telegram-бот">
-            <span aria-hidden="true">✈️</span>
+            <TelegramIcon />
             <span className="nav-ig-text">Telegram</span>
           </a>
           <a className="nav-ig" href={c.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram">
@@ -106,7 +118,7 @@ export default function Home() {
 
       <footer className="foot" id="contacts">
         <a className="nav-ig" href={c.telegram} target="_blank" rel="noopener noreferrer" aria-label="Telegram-бот">
-          <span aria-hidden="true">✈️</span>
+          <TelegramIcon />
           <span>Telegram-бот</span>
         </a>
         <a className="nav-ig" href={c.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram">
