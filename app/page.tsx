@@ -74,18 +74,27 @@ export default function Home() {
           </ul>
         </section>
 
-        <section id="apply" className="sec sec-narrow">
+        <section id="apply" className="sec apply-section">
           <h2>Подати заявку</h2>
-          <ApplyForm />
+          <div className="apply-layout">
+            <div className="apply-map">
+              <iframe
+                src={`https://www.google.com/maps?q=${encodeURIComponent(c.place)}&output=embed`}
+                title={`Мапа розташування: ${c.place}`}
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                allowFullScreen
+              />
+            </div>
+            <div className="apply-form">
+              <ApplyForm />
+            </div>
+          </div>
         </section>
 
       </main>
 
       <footer className="foot" id="contacts">
-        <a className="foot-place" href={mapUrl} target="_blank" rel="noopener noreferrer">
-          <span aria-hidden="true">📍</span>
-          <span>{c.place}</span>
-        </a>
         <a className="nav-ig" href={c.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <rect x="3" y="3" width="18" height="18" rx="5" />
