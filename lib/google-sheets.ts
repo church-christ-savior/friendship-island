@@ -232,7 +232,6 @@ export async function saveRegistration(data: Registration) {
         data.phone,
         data.email,
         data.address,
-        data.requestId,
       ]],
     },
   });
