@@ -20,8 +20,32 @@ type FieldName =
 type Errors = Partial<Record<FieldName, string>>;
 
 type State = {
-  status: "idle" | "sending" | "done" | "error";
+  status:
+    | "idle"
+    | "sending"
+    | "checking"
+    | "done"
+    | "error";
   error: string;
+};
+
+type Payload = {
+  requestId: string;
+  child: string;
+  age: string;
+  parent: string;
+  phone: string;
+  email: string;
+  address: string;
+  website: string;
+};
+
+type ApiResponse = {
+  ok: boolean;
+  saved?: boolean;
+  number?: number;
+  requestId?: string;
+  error?: string;
 };
 
 const ORDER: FieldName[] = [
@@ -35,12 +59,30 @@ const ORDER: FieldName[] = [
 
 const PREFIX = "+38 0";
 
-const PHONE_RE = /^\+38 0\d{2} \d{3} \d{2} \d{2}$/;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PHONE_RE =
+  /^\+38 0\d{2} \d{3} \d{2} \d{2}$/;
 
-const REQUEST_TIMEOUT = 30000;
+const EMAIL_RE =
+  /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-// Формат телефону: +38 0XX XXX XX XX
+function createRequestId(): string {
+  if (typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+
+  return Array.from(
+    crypto.getRandomValues(new Uint8Array(16))
+  )
+    .map((n) => n.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function delay(ms: number) {
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
 function formatPhone(raw: string): string {
   let d = raw.replace(/\D/g, "");
 
@@ -66,7 +108,6 @@ function formatPhone(raw: string): string {
   return PREFIX + groups;
 }
 
-// Перевірка полів форми
 function validate(
   data: Record<string, string>,
   phone: string
@@ -77,12 +118,12 @@ function validate(
   const age = Number(data.age);
   const parent = (data.parent ?? "").trim();
   const email = (data.email ?? "").trim();
-  const address = (data.address ?? "").trim();
 
   if (!child) {
     e.child = "Вкажіть ім'я та прізвище дитини";
   } else if (child.split(/\s+/).length < 2) {
-    e.child = "Напишіть і ім'я, і прізвище дитини";
+    e.child =
+      "Напишіть і ім'я, і прізвище дитини";
   }
 
   if (!data.age) {
@@ -113,20 +154,71 @@ function validate(
       "Перевірте пошту, вона має виглядати так: name@gmail.com";
   }
 
-  if (!address) {
+  if (!(data.address ?? "").trim()) {
     e.address = "Вкажіть адресу проживання";
   }
 
   return e;
 }
 
-// Повідомлення про помилку поля
 function Err({ m }: { m?: string }) {
   return m ? (
     <span className="field-err" role="alert">
       {m}
     </span>
   ) : null;
+}
+
+class ValidationError extends Error {}
+
+async function apiRequest(
+  data: Record<string, string>,
+  timeoutMs = 25000
+): Promise<ApiResponse | null> {
+  const controller = new AbortController();
+
+  const timeout = setTimeout(() => {
+    controller.abort();
+  }, timeoutMs);
+
+  try {
+    const response = await fetch("/api/apply", {
+      method: "POST",
+
+      headers: {
+        "Content-Type": "application/json",
+      },
+
+      cache: "no-store",
+      signal: controller.signal,
+      body: JSON.stringify(data),
+    });
+
+    const result =
+      (await response.json()) as ApiResponse;
+
+    if (response.status === 400) {
+      throw new ValidationError(
+        result.error ?? "Перевірте дані форми"
+      );
+    }
+
+    if (!response.ok || result.ok !== true) {
+      return null;
+    }
+
+    return result;
+
+  } catch (error) {
+    if (error instanceof ValidationError) {
+      throw error;
+    }
+
+    return null;
+
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 export default function ApplyForm({
@@ -146,15 +238,19 @@ export default function ApplyForm({
   const [phone, setPhone] = useState(PREFIX);
   const [errors, setErrors] = useState<Errors>({});
 
-  // Захист від одночасного повторного відправлення
+  const [registrationNumber, setRegistrationNumber] =
+    useState<number | null>(null);
+
   const submittingRef = useRef(false);
 
-  // Маска телефону
+  // Зберігаємо ID і дані незавершеної заявки
+  // для безпечної повторної спроби
+  const pendingRef = useRef<Payload | null>(null);
+
   function onPhone(e: ChangeEvent<HTMLInputElement>) {
     setPhone(formatPhone(e.target.value));
   }
 
-  // Захист префікса телефону
   function keepCaretAfterPrefix(
     e: SyntheticEvent<HTMLInputElement>
   ) {
@@ -170,7 +266,6 @@ export default function ApplyForm({
     });
   }
 
-  // Прибираємо помилку під час редагування поля
   function onInput(e: FormEvent<HTMLFormElement>) {
     const name = (e.target as HTMLInputElement)
       .name as FieldName;
@@ -183,13 +278,29 @@ export default function ApplyForm({
     }
   }
 
-  // Відправлення форми
+  function completeRegistration(
+    form: HTMLFormElement,
+    result: ApiResponse
+  ) {
+    setRegistrationNumber(result.number ?? null);
+
+    pendingRef.current = null;
+
+    form.reset();
+    setPhone(PREFIX);
+    setErrors({});
+
+    setState({
+      status: "done",
+      error: "",
+    });
+  }
+
   async function onSubmit(
     e: FormEvent<HTMLFormElement>
   ) {
     e.preventDefault();
 
-    // Не дозволяємо відправляти форму одночасно двічі
     if (submittingRef.current) return;
 
     const form = e.currentTarget;
@@ -198,7 +309,6 @@ export default function ApplyForm({
       new FormData(form)
     ) as Record<string, string>;
 
-    // Валідація
     const found = validate(data, phone);
 
     setErrors(found);
@@ -222,107 +332,113 @@ export default function ApplyForm({
       error: "",
     });
 
-    // Обмеження часу очікування
-    const controller = new AbortController();
-
-    const timeout = setTimeout(() => {
-      controller.abort();
-    }, REQUEST_TIMEOUT);
-
     try {
-      const response = await fetch("/api/apply", {
-        method: "POST",
-
-        headers: {
-          "Content-Type": "application/json",
-        },
-
-        cache: "no-store",
-        signal: controller.signal,
-
-        body: JSON.stringify({
-          child: (data.child ?? "").trim(),
-          age: (data.age ?? "").trim(),
-          parent: (data.parent ?? "").trim(),
-          phone,
-          email: (data.email ?? "").trim(),
-          address: (data.address ?? "").trim(),
-          website: data.website ?? "",
-        }),
-      });
-
-      // Отримуємо відповідь сервера
-      const text = await response.text();
-
-      let result: {
-        ok: boolean;
-        error?: string;
-        number?: number;
+      const fields = {
+        child: (data.child ?? "").trim(),
+        age: (data.age ?? "").trim(),
+        parent: (data.parent ?? "").trim(),
+        phone,
+        email: (data.email ?? "").trim(),
+        address: (data.address ?? "").trim(),
+        website: data.website ?? "",
       };
 
-      try {
-        result = JSON.parse(text);
-      } catch {
-        throw new Error(
-          "Не вдалося отримати підтвердження. Можливо, вашу заявку вже прийнято. Зв'яжіться з організаторами перед повторною реєстрацією."
-        );
-      }
+      const previous = pendingRef.current;
 
-      // Перевіряємо результат
+      // Якщо попередню заявку не підтверджено,
+      // не створюємо новий ID
+      const payload: Payload = previous ?? {
+        requestId: createRequestId(),
+        ...fields,
+      };
+
+      pendingRef.current = payload;
+
+      // Перша спроба реєстрації
+      let result = await apiRequest({
+        action: "apply",
+        ...payload,
+      });
+
       if (
-        !response.ok ||
-        result?.ok !== true
+        result?.saved === true &&
+        result.requestId === payload.requestId
       ) {
-        if (response.status >= 500) {
-          throw new Error(
-            "Не вдалося підтвердити реєстрацію. Можливо, заявку вже прийнято. Зв'яжіться з організаторами перед повторним відправленням."
-          );
-        }
-
-        throw new Error(
-          result?.error ??
-            "Не вдалося надіслати заявку."
-        );
+        completeRegistration(form, result);
+        return;
       }
 
-      // Успішна реєстрація
-      form.reset();
-
-      setPhone(PREFIX);
-      setErrors({});
-
+      // Якщо відповідь затрималася,
+      // перевіряємо фактичний запис у таблиці
       setState({
-        status: "done",
+        status: "checking",
         error: "",
       });
 
-    } catch (err) {
-      let message =
-        "Не вдалося підтвердити реєстрацію.";
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await delay(1500);
 
-      if (controller.signal.aborted) {
-        message =
-          "Сервер довго відповідає. Можливо, вашу заявку вже прийнято. Зв'яжіться з організаторами перед повторною реєстрацією.";
-      } else if (err instanceof TypeError) {
-        message =
-          "З'єднання із сервером перервано. Можливо, вашу заявку вже прийнято. Зв'яжіться з організаторами перед повторною реєстрацією.";
-      } else if (err instanceof Error) {
-        message = err.message;
+        result = await apiRequest(
+          {
+            action: "status",
+            requestId: payload.requestId,
+          },
+          25000
+        );
+
+        if (
+          result?.saved === true &&
+          result.requestId === payload.requestId
+        ) {
+          completeRegistration(form, result);
+          return;
+        }
+
+        // Безпечна повторна спроба з тим самим ID
+        if (
+          attempt === 0 ||
+          result?.saved === false
+        ) {
+          result = await apiRequest({
+            action: "apply",
+            ...payload,
+          });
+
+          if (
+            result?.saved === true &&
+            result.requestId === payload.requestId
+          ) {
+            completeRegistration(form, result);
+            return;
+          }
+        }
       }
 
       setState({
         status: "error",
-        error: message,
+        error:
+          "Не вдалося підтвердити реєстрацію через з'єднання. Натисніть «Перевірити заявку», щоб продовжити без створення дубліката.",
+      });
+
+    } catch (error) {
+      if (error instanceof ValidationError) {
+        pendingRef.current = null;
+      }
+
+      setState({
+        status: "error",
+        error:
+          error instanceof ValidationError
+            ? error.message
+            : "Не вдалося підтвердити реєстрацію. Спробуйте ще раз.",
       });
 
     } finally {
-      // Завжди завершуємо завантаження
-      clearTimeout(timeout);
-
       submittingRef.current = false;
 
       setState((prev) =>
-        prev.status === "sending"
+        prev.status === "sending" ||
+        prev.status === "checking"
           ? {
               status: "error",
               error:
@@ -333,13 +449,19 @@ export default function ApplyForm({
     }
   }
 
-  // Повідомлення про успішну реєстрацію
   if (state.status === "done") {
     return (
       <div className="done" role="status">
         <p className="done-title">
           Заявку надіслано!
         </p>
+
+        {registrationNumber !== null && (
+          <p>
+            <strong>Номер вашої заявки:</strong>{" "}
+            №{registrationNumber}
+          </p>
+        )}
 
         <p>
           <strong>Нагадуємо:</strong> {date}, {place}.
@@ -353,7 +475,13 @@ export default function ApplyForm({
     );
   }
 
-  const isSending = state.status === "sending";
+  const isBusy =
+    state.status === "sending" ||
+    state.status === "checking";
+
+  const isPending = pendingRef.current !== null;
+
+  const lockFields = isBusy || isPending;
 
   return (
     <form
@@ -362,7 +490,7 @@ export default function ApplyForm({
       className="form"
       id={id}
       noValidate
-      aria-busy={isSending}
+      aria-busy={isBusy}
     >
       <label>
         Ім'я та прізвище дитини
@@ -371,7 +499,7 @@ export default function ApplyForm({
           name="child"
           autoComplete="off"
           aria-invalid={!!errors.child}
-          readOnly={isSending}
+          readOnly={lockFields}
         />
 
         <Err m={errors.child} />
@@ -387,7 +515,7 @@ export default function ApplyForm({
           min="7"
           max="14"
           aria-invalid={!!errors.age}
-          readOnly={isSending}
+          readOnly={lockFields}
         />
 
         <Err m={errors.age} />
@@ -401,7 +529,7 @@ export default function ApplyForm({
           name="parent"
           autoComplete="name"
           aria-invalid={!!errors.parent}
-          readOnly={isSending}
+          readOnly={lockFields}
         />
 
         <Err m={errors.parent} />
@@ -420,7 +548,7 @@ export default function ApplyForm({
           onFocus={keepCaretAfterPrefix}
           onClick={keepCaretAfterPrefix}
           aria-invalid={!!errors.phone}
-          readOnly={isSending}
+          readOnly={lockFields}
         />
 
         <Err m={errors.phone} />
@@ -434,7 +562,7 @@ export default function ApplyForm({
           type="email"
           autoComplete="email"
           aria-invalid={!!errors.email}
-          readOnly={isSending}
+          readOnly={lockFields}
         />
 
         <Err m={errors.email} />
@@ -447,13 +575,12 @@ export default function ApplyForm({
           name="address"
           autoComplete="street-address"
           aria-invalid={!!errors.address}
-          readOnly={isSending}
+          readOnly={lockFields}
         />
 
         <Err m={errors.address} />
       </label>
 
-      {/* Захист від простих ботів */}
       <input
         name="website"
         tabIndex={-1}
@@ -462,22 +589,24 @@ export default function ApplyForm({
         aria-hidden="true"
       />
 
-      {/* Повідомлення про помилку */}
       {state.status === "error" && (
         <p className="err" role="alert">
           {state.error}
         </p>
       )}
 
-      {/* Кнопка відправлення */}
       <button
         type="submit"
         className="btn"
-        disabled={isSending}
-        aria-busy={isSending}
+        disabled={isBusy}
+        aria-busy={isBusy}
       >
-        {isSending
+        {state.status === "sending"
           ? "Надсилаємо…"
+          : state.status === "checking"
+          ? "Підтверджуємо реєстрацію…"
+          : isPending
+          ? "Перевірити заявку"
           : "Записатися"}
       </button>
     </form>
