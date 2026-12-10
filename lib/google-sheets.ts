@@ -61,69 +61,137 @@ function getConfig() {
   return { sheets, spreadsheetId, sheet, sheetName };
 }
 
-const hiddenSystemColumns = new Map<string, Promise<void>>();
+const tableLayoutBySheet = new Map<string, Promise<void>>();
+
+const TABLE_HEADERS = [
+  "Час та дата реєстрації",
+  "Ім'я та прізвище дитини",
+  "Вік дитини",
+  "Ім'я та прізвище і ким ви доводитеся дитині",
+  "Номер телефону",
+  "Електронна пошта",
+  "Адреса проживання",
+];
 
 async function hideSystemColumns(
   sheets: ReturnType<typeof google.sheets>,
   spreadsheetId: string,
   sheetName: string
 ) {
-  const key = `${spreadsheetId}:${sheetName}`;
-  let pending = hiddenSystemColumns.get(key);
+  const response = await sheets.spreadsheets.get({
+    spreadsheetId,
+    fields: "sheets.properties(sheetId,title)",
+  });
 
-  if (!pending) {
-    pending = (async () => {
-      const response = await sheets.spreadsheets.get({
-        spreadsheetId,
-        fields: "sheets.properties(sheetId,title)",
-      });
+  const sheetId = response.data.sheets?.find(
+    ({ properties }) => properties?.title === sheetName
+  )?.properties?.sheetId;
 
-      const sheetId = response.data.sheets?.find(
-        ({ properties }) => properties?.title === sheetName
-      )?.properties?.sheetId;
+  if (sheetId === undefined) {
+    throw new Error("Registration sheet not found");
+  }
 
-      if (sheetId === undefined) {
-        throw new Error("Registration sheet not found");
-      }
-
-      await sheets.spreadsheets.batchUpdate({
-        spreadsheetId,
-        requestBody: {
-          requests: [{
-            updateDimensionProperties: {
-              range: {
-                sheetId,
-                dimension: "COLUMNS",
-                startIndex: 8,
-                endIndex: 11,
-              },
-              properties: { hiddenByUser: true },
-              fields: "hiddenByUser",
-            },
-          }],
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId,
+    requestBody: {
+      requests: [{
+        updateDimensionProperties: {
+          range: {
+            sheetId,
+            dimension: "COLUMNS",
+            startIndex: 7,
+            endIndex: 11,
+          },
+          properties: { hiddenByUser: true },
+          fields: "hiddenByUser",
         },
-      });
-    })();
+      }],
+    },
+  });
+}
 
-    hiddenSystemColumns.set(key, pending);
+async function ensureTableLayout(
+  sheets: ReturnType<typeof google.sheets>,
+  spreadsheetId: string,
+  sheet: string,
+  sheetName: string
+) {
+  const response = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: `${sheet}!A1:K`,
+  });
+
+  const rows = response.data.values ?? [];
+  const hasCurrentHeaders = TABLE_HEADERS.every(
+    (header, index) => rows[0]?.[index] === header
+  );
+
+  if (!hasCurrentHeaders) {
+    const shiftedRows = [
+      [...TABLE_HEADERS, ""],
+      ...rows.slice(1).map((row) => {
+        const candidateId = String(row[8] ?? row[0] ?? "");
+        const requestId = /^[a-zA-Z0-9-]{16,100}$/.test(candidateId)
+          ? candidateId
+          : "";
+
+        return [
+          row[1] ?? "",
+          row[2] ?? "",
+          row[3] ?? "",
+          row[4] ?? "",
+          row[5] ?? "",
+          row[6] ?? "",
+          row[7] ?? "",
+          requestId,
+        ];
+      }),
+    ];
+
+    await sheets.spreadsheets.values.update({
+      spreadsheetId,
+      range: `${sheet}!A1:H${shiftedRows.length}`,
+      valueInputOption: "RAW",
+      requestBody: { values: shiftedRows },
+    });
   }
 
-  try {
-    await pending;
-  } catch (error) {
-    hiddenSystemColumns.delete(key);
-    throw error;
-  }
+  const lastRow = Math.max(rows.length, 1);
+
+  await sheets.spreadsheets.values.clear({
+    spreadsheetId,
+    range: `${sheet}!I1:K${lastRow}`,
+  });
+
+  await hideSystemColumns(sheets, spreadsheetId, sheetName);
 }
 
 export async function findRegistration(requestId: string) {
   const { sheets, spreadsheetId, sheet, sheetName } = getConfig();
 
-  await hideSystemColumns(sheets, spreadsheetId, sheetName);
+  const key = `${spreadsheetId}:${sheetName}`;
+  let pending = tableLayoutBySheet.get(key);
+
+  if (!pending) {
+    pending = ensureTableLayout(
+      sheets,
+      spreadsheetId,
+      sheet,
+      sheetName
+    );
+    tableLayoutBySheet.set(key, pending);
+  }
+
+  try {
+    await pending;
+  } catch (error) {
+    tableLayoutBySheet.delete(key);
+    throw error;
+  }
 
   const response = await sheets.spreadsheets.values.get({
     spreadsheetId,
-    range: `${sheet}!I2:I`,
+    range: `${sheet}!H2:H`,
   });
 
   const rows = response.data.values ?? [];
@@ -151,13 +219,12 @@ export async function saveRegistration(data: Registration) {
 
   const response = await sheets.spreadsheets.values.append({
     spreadsheetId,
-    range: `${sheet}!A:I`,
+    range: `${sheet}!A:H`,
     valueInputOption: "RAW",
     insertDataOption: "INSERT_ROWS",
 
     requestBody: {
       values: [[
-        "",
         date,
         data.child,
         Number(data.age),
