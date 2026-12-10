@@ -4,7 +4,6 @@ import { after } from "next/server";
 import {
   findRegistration,
   saveRegistration,
-  markEmailSent,
   type Registration,
 } from "../../../lib/google-sheets";
 
@@ -127,12 +126,8 @@ export async function POST(req: Request) {
           registration.date
         );
 
-        await markEmailSent(requestId);
-
       } catch {
         // Заявка залишається збереженою.
-        // Статус PENDING означає, що лист
-        // потребує повторного надсилання.
         console.error(
           "Registration email delivery failed"
         );

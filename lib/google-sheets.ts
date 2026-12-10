@@ -58,11 +58,68 @@ function getConfig() {
 
   const sheet = `'${sheetName.replace(/'/g, "''")}'`;
 
-  return { sheets, spreadsheetId, sheet };
+  return { sheets, spreadsheetId, sheet, sheetName };
+}
+
+const hiddenSystemColumns = new Map<string, Promise<void>>();
+
+async function hideSystemColumns(
+  sheets: ReturnType<typeof google.sheets>,
+  spreadsheetId: string,
+  sheetName: string
+) {
+  const key = `${spreadsheetId}:${sheetName}`;
+  let pending = hiddenSystemColumns.get(key);
+
+  if (!pending) {
+    pending = (async () => {
+      const response = await sheets.spreadsheets.get({
+        spreadsheetId,
+        fields: "sheets.properties(sheetId,title)",
+      });
+
+      const sheetId = response.data.sheets?.find(
+        ({ properties }) => properties?.title === sheetName
+      )?.properties?.sheetId;
+
+      if (sheetId === undefined) {
+        throw new Error("Registration sheet not found");
+      }
+
+      await sheets.spreadsheets.batchUpdate({
+        spreadsheetId,
+        requestBody: {
+          requests: [{
+            updateDimensionProperties: {
+              range: {
+                sheetId,
+                dimension: "COLUMNS",
+                startIndex: 8,
+                endIndex: 11,
+              },
+              properties: { hiddenByUser: true },
+              fields: "hiddenByUser",
+            },
+          }],
+        },
+      });
+    })();
+
+    hiddenSystemColumns.set(key, pending);
+  }
+
+  try {
+    await pending;
+  } catch (error) {
+    hiddenSystemColumns.delete(key);
+    throw error;
+  }
 }
 
 export async function findRegistration(requestId: string) {
-  const { sheets, spreadsheetId, sheet } = getConfig();
+  const { sheets, spreadsheetId, sheet, sheetName } = getConfig();
+
+  await hideSystemColumns(sheets, spreadsheetId, sheetName);
 
   const response = await sheets.spreadsheets.values.get({
     spreadsheetId,
@@ -94,7 +151,7 @@ export async function saveRegistration(data: Registration) {
 
   const response = await sheets.spreadsheets.values.append({
     spreadsheetId,
-    range: `${sheet}!A:K`,
+    range: `${sheet}!A:I`,
     valueInputOption: "RAW",
     insertDataOption: "INSERT_ROWS",
 
@@ -109,8 +166,6 @@ export async function saveRegistration(data: Registration) {
         data.email,
         data.address,
         data.requestId,
-        "PENDING",
-        "",
       ]],
     },
   });
@@ -129,30 +184,4 @@ export async function saveRegistration(data: Registration) {
     row: match ? Number(match[1]) : null,
     date,
   };
-}
-
-export async function markEmailSent(requestId: string) {
-  const registration = await findRegistration(requestId);
-
-  if (!registration) {
-    throw new Error("Registration not found");
-  }
-
-  const { sheets, spreadsheetId, sheet } = getConfig();
-
-  const date = new Intl.DateTimeFormat("uk-UA", {
-    timeZone: "Europe/Kyiv",
-    dateStyle: "short",
-    timeStyle: "medium",
-  }).format(new Date());
-
-  await sheets.spreadsheets.values.update({
-    spreadsheetId,
-    range: `${sheet}!J${registration.row}:K${registration.row}`,
-    valueInputOption: "RAW",
-
-    requestBody: {
-      values: [["SENT", date]],
-    },
-  });
 }
