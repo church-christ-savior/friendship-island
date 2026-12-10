@@ -1,6 +1,5 @@
 
 import { google } from "googleapis";
-
 import { createPrivateKey } from "node:crypto";
 
 function normalizePrivateKey(value: string): string {
@@ -36,11 +35,14 @@ function getConfig() {
   const spreadsheetId = process.env.GOOGLE_SHEET_ID;
   const clientEmail = process.env.GOOGLE_CLIENT_EMAIL;
   const privateKey = process.env.GOOGLE_PRIVATE_KEY;
+
   const sheetName =
     process.env.GOOGLE_SHEET_NAME || "Різдвяна зустріч";
 
   if (!spreadsheetId || !clientEmail || !privateKey) {
-    throw new Error("Google Sheets configuration missing");
+    throw new Error(
+      "Google Sheets configuration missing"
+    );
   }
 
   const auth = new google.auth.JWT({
@@ -58,10 +60,26 @@ function getConfig() {
 
   const sheet = `'${sheetName.replace(/'/g, "''")}'`;
 
-  return { sheets, spreadsheetId, sheet, sheetName };
+  return {
+    sheets,
+    spreadsheetId,
+    sheet,
+    sheetName,
+  };
 }
 
-const tableLayoutBySheet = new Map<string, Promise<void>>();
+function getDateTime() {
+  return new Intl.DateTimeFormat("uk-UA", {
+    timeZone: "Europe/Kyiv",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date());
+}
 
 const TABLE_HEADERS = [
   "Час та дата реєстрації",
@@ -71,114 +89,145 @@ const TABLE_HEADERS = [
   "Номер телефону",
   "Електронна пошта",
   "Адреса проживання",
+  "Request ID",
+  "Статус email",
+  "Дата надсилання email",
 ];
 
-async function hideSystemColumns(
-  sheets: ReturnType<typeof google.sheets>,
-  spreadsheetId: string,
-  sheetName: string
+const tableLayoutBySheet =
+  new Map<string, Promise<void>>();
+
+async function ensureTableLayout(
+  config: ReturnType<typeof getConfig>
 ) {
-  const response = await sheets.spreadsheets.get({
+  const {
+    sheets,
+    spreadsheetId,
+    sheet,
+    sheetName,
+  } = config;
+
+  const response = await sheets.spreadsheets.values.get({
+    spreadsheetId,
+    range: `${sheet}!A1:J1`,
+  });
+
+  const headers = response.data.values?.[0] ?? [];
+
+  const isEmpty = headers.every(
+    (value) => !String(value ?? "").trim()
+  );
+
+  if (isEmpty) {
+    // Не записуємо заголовки поверх наявних заявок.
+    const existing = await sheets.spreadsheets.values.get({
+      spreadsheetId,
+      range: `${sheet}!A2:J`,
+    });
+
+    if (existing.data.values?.length) {
+      throw new Error(
+        "Sheet contains data without headers"
+      );
+    }
+
+    await sheets.spreadsheets.values.update({
+      spreadsheetId,
+      range: `${sheet}!A1:J1`,
+      valueInputOption: "RAW",
+      requestBody: {
+        values: [TABLE_HEADERS],
+      },
+    });
+
+  } else {
+    const validHeaders = TABLE_HEADERS
+      .slice(0, 7)
+      .every(
+        (header, index) =>
+          String(headers[index] ?? "").trim() === header
+      );
+
+    if (!validHeaders) {
+      throw new Error(
+        "Google Sheets column layout mismatch"
+      );
+    }
+
+    const validSystemHeaders = TABLE_HEADERS
+      .slice(7)
+      .every((header, index) => {
+        const current = String(
+          headers[index + 7] ?? ""
+        ).trim();
+
+        return current === "" || current === header;
+      });
+
+    if (!validSystemHeaders) {
+      throw new Error(
+        "Google Sheets system columns mismatch"
+      );
+    }
+
+    await sheets.spreadsheets.values.update({
+      spreadsheetId,
+      range: `${sheet}!H1:J1`,
+      valueInputOption: "RAW",
+      requestBody: {
+        values: [TABLE_HEADERS.slice(7)],
+      },
+    });
+  }
+
+  const metadata = await sheets.spreadsheets.get({
     spreadsheetId,
     fields: "sheets.properties(sheetId,title)",
   });
 
-  const sheetId = response.data.sheets?.find(
-    ({ properties }) => properties?.title === sheetName
+  const sheetId = metadata.data.sheets?.find(
+    ({ properties }) =>
+      properties?.title === sheetName
   )?.properties?.sheetId;
 
-  if (sheetId === undefined) {
+  if (sheetId === undefined || sheetId === null) {
     throw new Error("Registration sheet not found");
   }
 
+  // Приховуємо службові колонки H–J.
   await sheets.spreadsheets.batchUpdate({
     spreadsheetId,
     requestBody: {
-      requests: [{
-        updateDimensionProperties: {
-          range: {
-            sheetId,
-            dimension: "COLUMNS",
-            startIndex: 7,
-            endIndex: 11,
+      requests: [
+        {
+          updateDimensionProperties: {
+            range: {
+              sheetId,
+              dimension: "COLUMNS",
+              startIndex: 7,
+              endIndex: 10,
+            },
+            properties: {
+              hiddenByUser: true,
+            },
+            fields: "hiddenByUser",
           },
-          properties: { hiddenByUser: true },
-          fields: "hiddenByUser",
         },
-      }],
+      ],
     },
   });
 }
 
-async function ensureTableLayout(
-  sheets: ReturnType<typeof google.sheets>,
-  spreadsheetId: string,
-  sheet: string,
-  sheetName: string
+async function prepareTable(
+  config: ReturnType<typeof getConfig>
 ) {
-  const response = await sheets.spreadsheets.values.get({
-    spreadsheetId,
-    range: `${sheet}!A1:K`,
-  });
+  const key =
+    `${config.spreadsheetId}:${config.sheetName}`;
 
-  const rows = response.data.values ?? [];
-  const hasCurrentHeaders = TABLE_HEADERS.every(
-    (header, index) => rows[0]?.[index] === header
-  );
-
-  if (!hasCurrentHeaders) {
-    const shiftedRows = [
-      [...TABLE_HEADERS, ""],
-      ...rows.slice(1).map((row) => {
-        const candidateId = String(row[8] ?? row[0] ?? "");
-        const requestId = /^[a-zA-Z0-9-]{16,100}$/.test(candidateId)
-          ? candidateId
-          : "";
-
-        return [
-          row[1] ?? "",
-          row[2] ?? "",
-          row[3] ?? "",
-          row[4] ?? "",
-          row[5] ?? "",
-          row[6] ?? "",
-          row[7] ?? "",
-          requestId,
-        ];
-      }),
-    ];
-
-    await sheets.spreadsheets.values.update({
-      spreadsheetId,
-      range: `${sheet}!A1:H${shiftedRows.length}`,
-      valueInputOption: "RAW",
-      requestBody: { values: shiftedRows },
-    });
-  }
-
-  const lastRow = Math.max(rows.length, 1);
-
-  await sheets.spreadsheets.values.clear({
-    spreadsheetId,
-    range: `${sheet}!I1:K${lastRow}`,
-  });
-
-  await hideSystemColumns(sheets, spreadsheetId, sheetName);
-}
-
-export async function findRegistration(requestId: string) {
-  const { sheets, spreadsheetId, sheet, sheetName } = getConfig();
-
-  const key = `${spreadsheetId}:${sheetName}`;
   let pending = tableLayoutBySheet.get(key);
 
   if (!pending) {
-    pending = ensureTableLayout(
-      sheets,
-      spreadsheetId,
-      sheet,
-      sheetName
-    );
+    pending = ensureTableLayout(config);
     tableLayoutBySheet.set(key, pending);
   }
 
@@ -188,6 +237,16 @@ export async function findRegistration(requestId: string) {
     tableLayoutBySheet.delete(key);
     throw error;
   }
+}
+
+export async function findRegistration(
+  requestId: string
+) {
+  const config = getConfig();
+
+  await prepareTable(config);
+
+  const { sheets, spreadsheetId, sheet } = config;
 
   const response = await sheets.spreadsheets.values.get({
     spreadsheetId,
@@ -200,7 +259,9 @@ export async function findRegistration(requestId: string) {
     (row) => String(row[0]) === requestId
   );
 
-  if (index === -1) return null;
+  if (index === -1) {
+    return null;
+  }
 
   return {
     requestId,
@@ -208,36 +269,44 @@ export async function findRegistration(requestId: string) {
   };
 }
 
-export async function saveRegistration(data: Registration) {
-  const { sheets, spreadsheetId, sheet } = getConfig();
+export async function saveRegistration(
+  data: Registration
+) {
+  const config = getConfig();
 
-  const date = new Intl.DateTimeFormat("uk-UA", {
-    timeZone: "Europe/Kyiv",
-    dateStyle: "short",
-    timeStyle: "medium",
-  }).format(new Date());
+  await prepareTable(config);
 
-  const response = await sheets.spreadsheets.values.append({
-    spreadsheetId,
-    range: `${sheet}!A:H`,
-    valueInputOption: "RAW",
-    insertDataOption: "INSERT_ROWS",
+  const { sheets, spreadsheetId, sheet } = config;
 
-    requestBody: {
-      values: [[
-        date,
-        data.child,
-        Number(data.age),
-        data.parent,
-        data.phone,
-        data.email,
-        data.address,
-      ]],
-    },
-  });
+  const date = getDateTime();
+
+  const response =
+    await sheets.spreadsheets.values.append({
+      spreadsheetId,
+      range: `${sheet}!A:J`,
+      valueInputOption: "RAW",
+      insertDataOption: "INSERT_ROWS",
+
+      requestBody: {
+        values: [[
+          date,
+          data.child,
+          Number(data.age),
+          data.parent,
+          data.phone,
+          data.email,
+          data.address,
+          data.requestId,
+          "PENDING",
+          "",
+        ]],
+      },
+    });
 
   if (response.data.updates?.updatedRows !== 1) {
-    throw new Error("Registration write not confirmed");
+    throw new Error(
+      "Registration write not confirmed"
+    );
   }
 
   const updatedRange =
@@ -250,4 +319,36 @@ export async function saveRegistration(data: Registration) {
     row: match ? Number(match[1]) : null,
     date,
   };
+}
+
+export async function markEmailSent(
+  requestId: string
+) {
+  const registration =
+    await findRegistration(requestId);
+
+  if (!registration) {
+    throw new Error("Registration not found");
+  }
+
+  const {
+    sheets,
+    spreadsheetId,
+    sheet,
+  } = getConfig();
+
+  await sheets.spreadsheets.values.update({
+    spreadsheetId,
+    range:
+      `${sheet}!I${registration.row}:J${registration.row}`,
+
+    valueInputOption: "RAW",
+
+    requestBody: {
+      values: [[
+        "SENT",
+        getDateTime(),
+      ]],
+    },
+  });
 }
