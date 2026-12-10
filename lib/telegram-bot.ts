@@ -375,74 +375,87 @@ import { redis } from "./redis";
     }));
   });
 
-  bot.callbackQuery("registrations:list", async (ctx) => {
-    const registrations = await getSavedRegistrations(ctx.from.id);
-    if (!registrations.length) {
-      await ctx.answerCallbackQuery({ text: "Реєстрацій поки немає." });
-      await ctx.editMessageText("Поки що у вас немає успішних реєстрацій через цього бота.", {
+  bot.on("callback_query:data", async (ctx) => {
+    const data = ctx.callbackQuery.data;
+    await ctx.answerCallbackQuery();
+
+    try {
+      if (data === "registrations:menu") {
+        try {
+          await ctx.deleteMessage();
+        } catch {
+          // Continue to the menu even if Telegram cannot remove the old message.
+        }
+        await showMenu(ctx);
+        return;
+      }
+
+      if (data === "registrations:list" || data.startsWith("registration:")) {
+        const registrations = await getSavedRegistrations(ctx.from.id);
+        if (data === "registrations:list") {
+          const text = registrations.length
+            ? "Оберіть дитину, щоб переглянути дані її реєстрації:"
+            : "Поки що у вас немає успішних реєстрацій через цього бота.";
+          const keyboard = registrations.length
+            ? registrationsKeyboard(registrations)
+            : new InlineKeyboard().text("🏠 Головне меню", "registrations:menu");
+          try {
+            await ctx.editMessageText(text, { reply_markup: keyboard });
+          } catch {
+            try {
+              await ctx.deleteMessage();
+            } catch {
+              // The old inline message can be unavailable or no longer deletable.
+            }
+            const message = await ctx.reply(text, { reply_markup: keyboard });
+            ctx.session.promptMessageIds = [...(ctx.session.promptMessageIds ?? []), message.message_id];
+          }
+          return;
+        }
+
+        const requestId = data.slice("registration:".length);
+        const registration = registrations.find(item => item.requestId === requestId);
+        if (!registration) {
+          await ctx.reply("Не вдалося знайти цю реєстрацію. Відкрийте список знову.", {
+            reply_markup: new InlineKeyboard()
+              .text("⬅️ До списку", "registrations:list")
+              .row()
+              .text("🏠 Головне меню", "registrations:menu"),
+          });
+          return;
+        }
+
+        const text = registrationDetails(registration);
+        const keyboard = new InlineKeyboard()
+          .text("⬅️ До списку", "registrations:list")
+          .row()
+          .text("🏠 Головне меню", "registrations:menu");
+        try {
+          await ctx.editMessageText(text, { reply_markup: keyboard });
+        } catch {
+          try {
+            await ctx.deleteMessage();
+          } catch {
+            // The old inline message can be unavailable or no longer deletable.
+          }
+          const message = await ctx.reply(text, { reply_markup: keyboard });
+          ctx.session.promptMessageIds = [...(ctx.session.promptMessageIds ?? []), message.message_id];
+        }
+        return;
+      }
+
+      await ctx.reply("Цей пункт уже недоступний. Поверніться до головного меню.", {
         reply_markup: new InlineKeyboard().text("🏠 Головне меню", "registrations:menu"),
       });
-      return;
-    }
-    await ctx.answerCallbackQuery();
-    try {
-      await ctx.editMessageText("Оберіть дитину, щоб переглянути дані її реєстрації:", {
-        reply_markup: registrationsKeyboard(registrations),
+    } catch (error) {
+      console.error("[Telegram] Callback handling failed", {
+        data,
+        errorName: error instanceof Error ? error.name : "UnknownError",
       });
-    } catch {
-      try {
-        await ctx.deleteMessage();
-      } catch {
-        // The old inline message can be unavailable or no longer deletable.
-      }
-      const message = await ctx.reply("Оберіть дитину, щоб переглянути дані її реєстрації:", {
-        reply_markup: registrationsKeyboard(registrations),
+      await ctx.reply("Не вдалося виконати дію. Скористайтеся кнопкою нижче або надішліть /start.", {
+        reply_markup: new InlineKeyboard().text("🏠 Головне меню", "registrations:menu"),
       });
-      ctx.session.promptMessageIds = [...(ctx.session.promptMessageIds ?? []), message.message_id];
     }
-  });
-
-  bot.callbackQuery("registrations:menu", async (ctx) => {
-    await ctx.answerCallbackQuery();
-    try {
-      await ctx.deleteMessage();
-    } catch {
-      // Continue to the menu even if Telegram cannot remove the old message.
-    }
-    await showMenu(ctx);
-  });
-
-  bot.callbackQuery(/^registration:([a-zA-Z0-9-]{16,100})$/, async (ctx) => {
-    const requestId = ctx.match[1];
-    const registrations = await getSavedRegistrations(ctx.from.id);
-    const registration = registrations.find(item => item.requestId === requestId);
-    if (!registration) {
-      await ctx.answerCallbackQuery({ text: "Не вдалося знайти цю реєстрацію.", show_alert: true });
-      return;
-    }
-    await ctx.answerCallbackQuery();
-    const keyboard = new InlineKeyboard()
-      .text("⬅️ До списку", "registrations:list")
-      .row()
-      .text("🏠 Головне меню", "registrations:menu");
-    try {
-      await ctx.editMessageText(registrationDetails(registration), { reply_markup: keyboard });
-    } catch {
-      try {
-        await ctx.deleteMessage();
-      } catch {
-        // The old inline message can be unavailable or no longer deletable.
-      }
-      const message = await ctx.reply(registrationDetails(registration), { reply_markup: keyboard });
-      ctx.session.promptMessageIds = [...(ctx.session.promptMessageIds ?? []), message.message_id];
-    }
-  });
-
-  bot.on("callback_query:data", async (ctx) => {
-    await ctx.answerCallbackQuery({
-      text: "Не вдалося відкрити цей пункт. Поверніться до меню й спробуйте ще раз.",
-      show_alert: true,
-    });
   });
   
   bot.hears(REGISTER, async (ctx) => {
