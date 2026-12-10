@@ -18,6 +18,7 @@ function TelegramIcon() {
 
 export default function Home() {
   const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.place)}`;
+  const mapEmbedUrl = `https://www.google.com/maps?q=${encodeURIComponent(c.place)}&z=17&output=embed`;
   return (
     <>
       <header className="nav">
@@ -29,7 +30,6 @@ export default function Home() {
           <a href="#about">Про захід</a>
           <a href="#program">На дітей чекає</a>
           <a href="#apply">Реєстрація</a>
-          <a href="#contacts">Контакти</a>
         </nav>
         <div className="nav-right">
           <a className="nav-ig" href={c.telegram} target="_blank" rel="noopener noreferrer" aria-label="Telegram-бот">
@@ -54,11 +54,13 @@ export default function Home() {
           <p className="meta">
             <span>{c.date}</span>
           </p>
-          <p className="hero-place"><span aria-hidden="true">📍</span> {c.place}</p>
+          <a className="hero-place" href={mapUrl} target="_blank" rel="noopener noreferrer">
+            <span aria-hidden="true">📍</span> {c.place}
+          </a>
           <p className="how">Запрошуємо провести разом особливий різдвяний день!</p>
           <div className="cta">
             <ApplyButton className="btn btn-big" date={c.date} place={c.place}>Заповнити заявку</ApplyButton>
-            <a className="btn-ghost" href={c.telegram} target="_blank" rel="noopener noreferrer">Telegram-бот</a>
+            <a className="btn btn-big cta-link" href={c.telegram} target="_blank" rel="noopener noreferrer">Telegram-бот</a>
           </div>
         </section>
 
@@ -69,19 +71,6 @@ export default function Home() {
             <h3>🎭 Запрошуємо батьків!</h3>
             <p>{c.parentsInvite}</p>
           </div>
-          <dl className="facts">
-            <div><dt>Коли</dt><dd>{c.date}</dd></div>
-            <div className="fact-link">
-              <dt>Де</dt>
-              <dd>
-                <a href={mapUrl} target="_blank" rel="noopener noreferrer">
-                  <span>{c.place}</span>
-                  <span className="hint">📍 Відкрити на карті</span>
-                </a>
-              </dd>
-            </div>
-            <div><dt>Для кого</dt><dd>{c.age}</dd></div>
-          </dl>
         </section>
 
         <section id="program" className="sec sec-green">
@@ -98,16 +87,12 @@ export default function Home() {
         </section>
 
         <section id="apply" className="sec apply-section">
-          <h2>Станьте частиною нашого свята!</h2>
-          <p className="apply-instructions">
-            Щоб зареєструватися, заповніть форму або скористайтеся <a href={c.telegram} target="_blank" rel="noopener noreferrer">Telegram-ботом</a>.
-          </p>
           <div className="apply-layout">
             <div className="apply-map">
               <h2>Як нас знайти?</h2>
               <p>{c.place}</p>
               <iframe
-                src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2599.2037054850302!2d23.510884099999995!3d49.3482929!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x473a4ea4001b86c5%3A0x44f6c52610ef565d!2z0KbQtdGA0LrQstCwINGU0LLQsNC90LPQtdC70YzRgdGM0LrQuNGFINGF0YDQuNGB0YLQuNGP0L0t0LHQsNC_0YLQuNGB0YLRltCy!5e0!3m2!1suk!2sua!4v1796861944225!5m2!1suk!2sua"
+                src={mapEmbedUrl}
                 title={`Мапа розташування: ${c.place}`}
                 loading="lazy"
                 referrerPolicy="strict-origin-when-cross-origin"
@@ -115,6 +100,10 @@ export default function Home() {
               />
             </div>
             <div className="apply-form">
+              <h2>Станьте частиною нашого свята!</h2>
+              <p className="apply-instructions">
+                Щоб зареєструватися, заповніть форму або скористайтеся <a href={c.telegram} target="_blank" rel="noopener noreferrer">Telegram-ботом</a>.
+              </p>
               <ApplyForm date={c.date} place={c.place} />
             </div>
           </div>
