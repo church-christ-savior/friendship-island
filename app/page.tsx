@@ -35,7 +35,6 @@ export default function Home() {
           <h1>{c.title}</h1>
           <p className="meta">
             <span>{c.date}</span>
-            <span>{c.age}</span>
           </p>
           <p className="lead">{c.lead}</p>
           <p className="how">Запис за формою. Натисніть «Записатися» або читайте детальніше.</p>
