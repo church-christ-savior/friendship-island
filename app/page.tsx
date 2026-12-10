@@ -91,7 +91,7 @@ export default function Home() {
             </div>
             <div className="apply-form">
               <h2>Подати заявку</h2>
-              <ApplyForm />
+              <ApplyForm date={c.date} place={c.place} />
             </div>
           </div>
         </section>

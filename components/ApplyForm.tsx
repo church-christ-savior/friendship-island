@@ -49,7 +49,7 @@ function Err({ m }: { m?: string }) {
   return m ? <span className="field-err" role="alert">{m}</span> : null;
 }
 
-export default function ApplyForm({ id }: { id?: string }) {
+export default function ApplyForm({ id, date, place }: { id?: string; date: string; place: string }) {
   const [state, setState] = useState<State>({ status: "idle", error: "" });
   const [phone, setPhone] = useState(PREFIX);
   const [errors, setErrors] = useState<Errors>({});
@@ -107,6 +107,7 @@ export default function ApplyForm({ id }: { id?: string }) {
     return (
       <div className="done" role="status">
         <p className="done-title">Заявку надіслано!</p>
+        <p><strong>Нагадуємо:</strong> {date}, {place}.</p>
         <p>Будемо раді провести цей різдвяний час разом! До зустрічі! 🎄</p>
       </div>
     );
