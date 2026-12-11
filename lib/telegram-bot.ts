@@ -212,13 +212,13 @@ import { redis } from "./redis";
       "🎁 Святкова атмосфера\n" +
       "✨ Незабутні пригоди\n" +
       "❤️ Нові друзі, радість та любов\n\n" +
-      "🌐 <a href=\"https://friendship-island.vercel.app/\">" +
+      "🌐 <a href=\"https://island-friendship.space/\">" +
       "Наш офіційний сайт</a>\n\n" +
       "Для участі натисніть кнопку реєстрації.";
   
     try {
       await ctx.replyWithPhoto(
-        "https://friendship-island.vercel.app/logo.png",
+        "https://island-friendship.space/logo.png",
         {
           caption,
           parse_mode: "HTML",
@@ -556,7 +556,7 @@ import { redis } from "./redis";
     s: SessionData
   ) {
     const url = (process.env.APP_URL ||
-      "https://friendship-island.vercel.app").trim().replace(/\/+$/, "");
+      "https://island-friendship.space").trim().replace(/\/+$/, "");
   
     const response = await fetch(`${url}/api/apply`, {
       method: "POST",

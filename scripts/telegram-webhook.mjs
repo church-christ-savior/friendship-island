@@ -9,7 +9,7 @@ const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
 
 const appUrl = (
   process.env.APP_URL ||
-  "https://friendship-island.vercel.app"
+  "https://island-friendship.space"
 ).replace(/\/+$/, "");
 
 if (!token || !secret) {
