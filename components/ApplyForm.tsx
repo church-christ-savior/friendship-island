@@ -629,12 +629,12 @@ export default function ApplyForm({
       </label>
 
       <label>
-        Адреса проживання
+        Адреса проживання (місто, вулиця та номер будинку)
 
         <input
           name="address"
           autoComplete="street-address"
-          placeholder="Місто, вулиця та номер будинку"
+          placeholder="Дрогобич, вул. Богдана Лепкого 29"
           aria-invalid={!!errors.address}
           readOnly={lockFields}
         />
