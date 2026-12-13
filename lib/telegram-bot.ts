@@ -312,7 +312,7 @@ import { redis } from "./redis";
   
     await replyPrompt(ctx, () => ctx.reply(
       "📍 Крок 7 із 7\n\n" +
-      "Вкажіть адресу проживання.",
+      "Вкажіть місто, вулицю та номер будинку.",
       { reply_markup: navigation }
     ));
   }
@@ -793,7 +793,7 @@ import { redis } from "./redis";
       case "address": {
         if (text.length < 5) {
           await replyNotice(ctx, () => ctx.reply(
-            "❗ Вкажіть повну адресу проживання."
+            "❗ Вкажіть місто, вулицю та номер будинку."
           ));
           return;
         }

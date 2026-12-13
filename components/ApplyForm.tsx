@@ -180,7 +180,7 @@ function validate(
   }
 
   if (!(data.address ?? "").trim()) {
-    e.address = "Вкажіть адресу проживання";
+        e.address = "Вкажіть місто, вулицю та номер будинку";
   }
 
   if (data.consent !== "yes") {
@@ -634,6 +634,7 @@ export default function ApplyForm({
         <input
           name="address"
           autoComplete="street-address"
+          placeholder="Місто, вулиця та номер будинку"
           aria-invalid={!!errors.address}
           readOnly={lockFields}
         />
