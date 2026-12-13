@@ -312,8 +312,9 @@ import { redis } from "./redis";
   
     await replyPrompt(ctx, () => ctx.reply(
       "📍 Крок 7 із 7\n\n" +
-      "Вкажіть місто, вулицю та номер будинку.",
-      { reply_markup: navigation }
+      "<b>Адреса проживання (місто, вулиця та номер будинку)</b>\n\n" +
+      "Наприклад: Дрогобич, вул. Богдана Лепкого 29",
+      { parse_mode: "HTML", reply_markup: navigation }
     ));
   }
   
