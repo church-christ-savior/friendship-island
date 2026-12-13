@@ -218,7 +218,7 @@ import { redis } from "./redis";
   
     try {
       await ctx.replyWithPhoto(
-        "https://island-friendship.space/logo.png",
+        "https://island-friendship.space/telegram-welcome.jpg",
         {
           caption,
           parse_mode: "HTML",
